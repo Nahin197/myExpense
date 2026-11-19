@@ -1,0 +1,95 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  transactions Transaction[]
+  categories   Category[]
+  budgets      Budget[]
+  savingsGoals SavingsGoal[]
+
+  @@index([email])
+}
+
+model Category {
+  id        String        @id @default(cuid())
+  userId    String?       // Null for default global categories, set for custom categories
+  name      String
+  type      String        // "INCOME" or "EXPENSE"
+  icon      String?       // Icon key name (e.g., Utensils, Briefcase)
+  color     String?       // Hex color (e.g., #10B981)
+  createdAt DateTime      @default(now())
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgets      Budget[]
+
+  @@index([userId])
+  @@index([type])
+}
+
+model Transaction {
+  id            String   @id @default(cuid())
+  userId        String
+  categoryId    String
+  title         String
+  amount        Decimal  @db.Decimal(12, 2)
+  type          String   // "INCOME" or "EXPENSE"
+  date          DateTime
+  paymentMethod String   // "Cash", "Bank", "Card", "bKash", "Nagad"
+  note          String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@index([userId, date])
+  @@index([userId, categoryId])
+  @@index([userId, type])
+}
+
+model Budget {
+  id         String   @id @default(cuid())
+  userId     String
+  categoryId String
+  amount     Decimal  @db.Decimal(12, 2)
+  month      Int      // 1 to 12
+  year       Int      // e.g. 2026
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId, month, year])
+  @@index([userId, month, year])
+}
+
+model SavingsGoal {
+  id            String   @id @default(cuid())
+  userId        String
+  title         String
+  targetAmount  Decimal  @db.Decimal(12, 2)
+  currentAmount Decimal  @default(0) @db.Decimal(12, 2)
+  deadline      DateTime
+  description   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

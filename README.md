@@ -7,8 +7,8 @@ SpendWise is a modern personal finance web application built to help users monit
 - **Framework**: Next.js 16 (App Router, JavaScript)
 - **UI & Styling**: React 19, Tailwind CSS v4, Lucide React icons
 - **Data Visualization**: Recharts
-- **Database & ORM**: PostgreSQL (Neon) with Prisma ORM *(configured in Phase 2)*
-- **Authentication**: Secure Session Management / bcrypt *(configured in Phase 3)*
+- **Database & ORM**: PostgreSQL (Neon) with Prisma ORM 6.19
+- **Authentication**: Secure Session Management / bcryptjs / jose JWT
 - **Deployment Target**: Vercel & Neon Cloud
 
 ---
@@ -20,8 +20,32 @@ expense/
 ├── app/
 │   ├── globals.css                # Global styles, Tailwind v4 imports, theme variables
 │   ├── layout.js                  # Root layout with ThemeProvider and font variables
-│   ├── page.js                    # Interactive Dashboard (Phase 1 Prototype)
-│   └── api/                       # REST API route handlers (Phase 2+)
+│   ├── page.js                    # Interactive Dashboard Prototype
+│   └── api/                       # REST API Route Handlers
+│       ├── auth/
+│       │   ├── register/route.js     # User registration endpoint
+│       │   ├── login/route.js        # Authentication & session creation
+│       │   ├── logout/route.js       # Clear session cookie
+│       │   └── session/route.js      # Current authenticated user session
+│       ├── transactions/
+│       │   ├── route.js              # GET (paginated/filtered), POST
+│       │   └── [id]/route.js         # GET, PUT, DELETE single transaction
+│       ├── categories/
+│       │   ├── route.js              # GET (default + custom), POST
+│       │   └── [id]/route.js         # PUT, DELETE category
+│       ├── budgets/
+│       │   ├── route.js              # GET (with actual spending), POST
+│       │   └── [id]/route.js         # PUT, DELETE budget
+│       ├── savings-goals/
+│       │   ├── route.js              # GET (with progress), POST
+│       │   └── [id]/route.js         # PUT, DELETE savings goal
+│       ├── dashboard/
+│       │   ├── summary/route.js      # Dynamic database summary cards
+│       │   └── analytics/route.js    # Monthly trend & category analytics
+│       └── reports/
+│           ├── monthly/route.js      # 12-month breakdown
+│           ├── category/route.js     # Category-wise metrics
+│           └── export/route.js       # Filtered CSV export generator
 ├── components/
 │   ├── ui/                        # Reusable base UI components
 │   │   ├── Button.js              # Multi-variant button component
@@ -43,58 +67,83 @@ expense/
 ├── context/
 │   └── ThemeContext.js            # Light/Dark mode state and persistence
 ├── lib/
+│   ├── auth.js                    # JWT session creation, validation, password hashing
+│   ├── prisma.js                  # Singleton Prisma Client for PostgreSQL
 │   ├── utils.js                   # Class merging (cn), currency and date formatting
-│   └── mock-data.js               # Realistic seed categories, transactions, budgets
-├── prisma/                        # Database schema and migrations (Phase 2)
+│   └── mock-data.js               # Seed categories and initial records
+├── prisma/
+│   ├── schema.prisma              # PostgreSQL schema with User, Category, Transaction, Budget, SavingsGoal
+│   └── seed.js                    # Database seed script for default categories
+├── .env.example                   # Environment variable template
 └── package.json
 ```
 
 ---
 
-## Getting Started Locally
+## Database Configuration (Neon PostgreSQL)
 
-### 1. Install Dependencies
-```bash
-npm install
+### 1. Set Up Database URL
+Create a `.env` file in the project root based on `.env.example`:
+```env
+DATABASE_URL="postgresql://[user]:[password]@[neon_hostname]/[dbname]?sslmode=require"
+JWT_SECRET="spendwise_secure_jwt_secret_key_change_in_production_32_bytes_min"
 ```
 
-### 2. Start the Development Server
+### 2. Push Schema to Neon Database
 ```bash
-npm run dev
+npm run db:push
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-### 3. Build for Production
+### 3. Seed Default Categories
 ```bash
-npm run build
-npm start
+npm run db:seed
 ```
 
 ---
 
-## Phase 1 Features Implemented
+## REST API Endpoints
 
-1. **Modern SaaS Responsive Layout**:
-   - Collapsible desktop and mobile sidebar navigation.
-   - Light and dark theme toggle with persistence in `localStorage`.
-2. **Dashboard Overview**:
-   - Summary cards displaying **Total Balance**, **Total Income**, **Total Expenses**, and **Monthly Savings**.
-   - Formula-based calculations (`Balance = Total Income - Total Expenses`, `Savings = Monthly Income - Monthly Expenses`).
-3. **Data Visualization**:
-   - **Income vs. Expense** comparison bar chart using Recharts.
-   - **Expense Breakdown** donut/pie chart with percentage distributions and category color indicators.
-4. **Recent Transactions Management**:
-   - Data table displaying titles, categories, payment methods (Cash, Bank, Card, bKash, Nagad), dates, and signed amounts.
-   - Real-time client-side search and type filters.
-5. **Budget Progress Tracking**:
-   - Spending vs. limit progress bars.
-   - Three warning levels:
-     - Normal (<80% limit)
-     - Warning (80% - 99% limit)
-     - Exceeded (≥100% limit)
-6. **Savings Goals**:
-   - Goal progress percentage (`(Current / Target) * 100`), target deadlines, and completion badges.
-7. **Interactive Add Transaction Flow**:
-   - Modal form with real-time validation.
-   - Submitting an income or expense instantly updates the summary cards, category distributions, budget limits, and transaction history in memory.
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/auth/register` | Register new user account with hashed password |
+| `POST` | `/api/auth/login` | Authenticate user & issue HTTP-only session cookie |
+| `POST` | `/api/auth/logout` | Invalidate and clear session cookie |
+| `GET` | `/api/auth/session` | Retrieve current authenticated user profile |
+| `GET` | `/api/transactions` | Paginated, searchable, and filtered transactions |
+| `POST` | `/api/transactions` | Create new transaction with decimal validation |
+| `GET` | `/api/transactions/[id]` | Get single transaction by ID |
+| `PUT` | `/api/transactions/[id]` | Update transaction details |
+| `DELETE`| `/api/transactions/[id]` | Delete transaction |
+| `GET` | `/api/categories` | Default global + user custom categories |
+| `POST` | `/api/categories` | Create custom category |
+| `PUT` | `/api/categories/[id]` | Update custom category |
+| `DELETE`| `/api/categories/[id]` | Delete custom category (checks for active transactions) |
+| `GET` | `/api/budgets` | Monthly budgets with real category expense calculations |
+| `POST` | `/api/budgets` | Set or update monthly budget limit |
+| `PUT` | `/api/budgets/[id]` | Update budget limit |
+| `DELETE`| `/api/budgets/[id]` | Delete budget limit |
+| `GET` | `/api/savings-goals` | Savings goals with progress percentage |
+| `POST` | `/api/savings-goals` | Create savings goal |
+| `PUT` | `/api/savings-goals/[id]`| Update savings goal |
+| `DELETE`| `/api/savings-goals/[id]`| Delete savings goal |
+| `GET` | `/api/dashboard/summary`| Real database net balance, income, expense, and savings |
+| `GET` | `/api/dashboard/analytics`| Rolling 6-month monthly trends & category percentages |
+| `GET` | `/api/reports/monthly` | 12-month annual financial breakdown |
+| `GET` | `/api/reports/category`| Category-wise aggregated expenses |
+| `GET` | `/api/reports/export` | Download transactions as CSV with date filtering |
+
+---
+
+## Getting Started Locally
+
+```bash
+# 1. Install Dependencies
+npm install
+
+# 2. Start Development Server
+npm run dev
+
+# 3. Build for Production
+npm run build
+npm start
+```
