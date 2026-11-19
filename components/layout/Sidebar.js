@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
 
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "#", active: true },
@@ -27,6 +28,16 @@ const NAV_ITEMS = [
 ];
 
 export default function Sidebar({ isOpen, onClose, activeTab = "dashboard", setActiveTab }) {
+  const { user, logout } = useAuth();
+
+  const userInitials = user?.name
+    ? user.name
+        .split(" ")
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase()
+        .substring(0, 2)
+    : "SW";
   return (
     <>
       {/* Mobile Backdrop */}
@@ -141,24 +152,24 @@ export default function Sidebar({ isOpen, onClose, activeTab = "dashboard", setA
         {/* Footer / User Profile & Logout */}
         <div className="p-4 border-t border-slate-100 dark:border-slate-800/60">
           <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center font-bold text-slate-700 dark:text-slate-200 text-xs">
-                JD
+            <div className="flex items-center gap-3 truncate">
+              <div className="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-950/80 flex items-center justify-center font-bold text-emerald-700 dark:text-emerald-400 text-xs shrink-0">
+                {userInitials}
               </div>
-              <div className="text-left">
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-tight">
-                  John Doe
+              <div className="text-left truncate">
+                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-tight truncate">
+                  {user?.name || "Demo User"}
                 </p>
-                <p className="text-[11px] text-slate-400 leading-tight truncate max-w-[100px]">
-                  john@spendwise.io
+                <p className="text-[11px] text-slate-400 leading-tight truncate max-w-[120px]">
+                  {user?.email || "user@spendwise.io"}
                 </p>
               </div>
             </div>
 
             <button
               title="Logout"
-              onClick={() => alert("Logout action will be connected in Phase 3 Authentication!")}
-              className="p-2 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-slate-700/60 transition-colors"
+              onClick={logout}
+              className="p-2 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-slate-700/60 transition-colors shrink-0 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>

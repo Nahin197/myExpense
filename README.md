@@ -8,7 +8,7 @@ SpendWise is a modern personal finance web application built to help users monit
 - **UI & Styling**: React 19, Tailwind CSS v4, Lucide React icons
 - **Data Visualization**: Recharts
 - **Database & ORM**: PostgreSQL (Neon) with Prisma ORM 6.19
-- **Authentication**: Secure Session Management / bcryptjs / jose JWT
+- **Authentication**: Secure Session Management / bcryptjs / jose JWT / Route Protection Middleware
 - **Deployment Target**: Vercel & Neon Cloud
 
 ---
@@ -19,8 +19,12 @@ SpendWise is a modern personal finance web application built to help users monit
 expense/
 ├── app/
 │   ├── globals.css                # Global styles, Tailwind v4 imports, theme variables
-│   ├── layout.js                  # Root layout with ThemeProvider and font variables
-│   ├── page.js                    # Interactive Dashboard Prototype
+│   ├── layout.js                  # Root layout with ThemeProvider, AuthProvider, and font variables
+│   ├── page.js                    # Authenticated Master Dashboard
+│   ├── login/
+│   │   └── page.js                # Secure Sign-in page
+│   ├── register/
+│   │   └── page.js                # User registration page
 │   └── api/                       # REST API Route Handlers
 │       ├── auth/
 │       │   ├── register/route.js     # User registration endpoint
@@ -54,8 +58,8 @@ expense/
 │   │   ├── Input.js               # Accessible input and select components
 │   │   └── Modal.js               # Dialog overlay with backdrop and escape handling
 │   ├── layout/
-│   │   ├── Sidebar.js             # Responsive collapsible navigation sidebar
-│   │   └── Header.js              # Top navigation bar with theme toggler and actions
+│   │   ├── Sidebar.js             # Responsive collapsible navigation with user info & logout
+│   │   └── Header.js              # Top navigation bar with theme toggler, user greeting, and actions
 │   └── dashboard/
 │       ├── SummaryCards.js        # Net Balance, Income, Expenses, Monthly Savings cards
 │       ├── IncomeExpenseChart.js  # Recharts dual bar chart for monthly comparisons
@@ -65,72 +69,40 @@ expense/
 │       ├── SavingsGoalList.js     # Savings targets with progress percentages
 │       └── AddTransactionModal.js # Interactive form to record new transactions
 ├── context/
+│   ├── AuthContext.js             # User session, login, register, and logout state
 │   └── ThemeContext.js            # Light/Dark mode state and persistence
 ├── lib/
 │   ├── auth.js                    # JWT session creation, validation, password hashing
 │   ├── prisma.js                  # Singleton Prisma Client for PostgreSQL
 │   ├── utils.js                   # Class merging (cn), currency and date formatting
 │   └── mock-data.js               # Seed categories and initial records
+├── middleware.js                  # Edge Route Protection & Authentication Guard
 ├── prisma/
 │   ├── schema.prisma              # PostgreSQL schema with User, Category, Transaction, Budget, SavingsGoal
-│   └── seed.js                    # Database seed script for default categories
+│   └── seed.mjs                   # Database seed script for default categories
 ├── .env.example                   # Environment variable template
 └── package.json
 ```
 
 ---
 
-## Database Configuration (Neon PostgreSQL)
+## Authentication & Security (Phase 3)
 
-### 1. Set Up Database URL
-Create a `.env` file in the project root based on `.env.example`:
-```env
-DATABASE_URL="postgresql://[user]:[password]@[neon_hostname]/[dbname]?sslmode=require"
-JWT_SECRET="spendwise_secure_jwt_secret_key_change_in_production_32_bytes_min"
-```
-
-### 2. Push Schema to Neon Database
-```bash
-npm run db:push
-```
-
-### 3. Seed Default Categories
-```bash
-npm run db:seed
-```
-
----
-
-## REST API Endpoints
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/api/auth/register` | Register new user account with hashed password |
-| `POST` | `/api/auth/login` | Authenticate user & issue HTTP-only session cookie |
-| `POST` | `/api/auth/logout` | Invalidate and clear session cookie |
-| `GET` | `/api/auth/session` | Retrieve current authenticated user profile |
-| `GET` | `/api/transactions` | Paginated, searchable, and filtered transactions |
-| `POST` | `/api/transactions` | Create new transaction with decimal validation |
-| `GET` | `/api/transactions/[id]` | Get single transaction by ID |
-| `PUT` | `/api/transactions/[id]` | Update transaction details |
-| `DELETE`| `/api/transactions/[id]` | Delete transaction |
-| `GET` | `/api/categories` | Default global + user custom categories |
-| `POST` | `/api/categories` | Create custom category |
-| `PUT` | `/api/categories/[id]` | Update custom category |
-| `DELETE`| `/api/categories/[id]` | Delete custom category (checks for active transactions) |
-| `GET` | `/api/budgets` | Monthly budgets with real category expense calculations |
-| `POST` | `/api/budgets` | Set or update monthly budget limit |
-| `PUT` | `/api/budgets/[id]` | Update budget limit |
-| `DELETE`| `/api/budgets/[id]` | Delete budget limit |
-| `GET` | `/api/savings-goals` | Savings goals with progress percentage |
-| `POST` | `/api/savings-goals` | Create savings goal |
-| `PUT` | `/api/savings-goals/[id]`| Update savings goal |
-| `DELETE`| `/api/savings-goals/[id]`| Delete savings goal |
-| `GET` | `/api/dashboard/summary`| Real database net balance, income, expense, and savings |
-| `GET` | `/api/dashboard/analytics`| Rolling 6-month monthly trends & category percentages |
-| `GET` | `/api/reports/monthly` | 12-month annual financial breakdown |
-| `GET` | `/api/reports/category`| Category-wise aggregated expenses |
-| `GET` | `/api/reports/export` | Download transactions as CSV with date filtering |
+1. **User Registration** (`/register`):
+   - Full name, valid email, password (min 6 characters), and password confirmation.
+   - Secure server-side hashing with `bcryptjs`.
+   - Prevents duplicate email signups.
+   - Automatically issues HTTP-only session cookie upon registration.
+2. **User Login** (`/login`):
+   - Authenticates credentials against PostgreSQL.
+   - Issues cryptographically signed JWT stored in a secure `spendwise_session` HTTP-only cookie.
+3. **Route Protection Middleware** (`middleware.js`):
+   - Intercepts requests at the Edge.
+   - Unauthenticated visitors attempting to view the dashboard are redirected to `/login`.
+   - Authenticated users attempting to visit `/login` or `/register` are redirected to `/`.
+4. **User State & Logout**:
+   - `AuthProvider` verifies session on initial load and syncs user info to the Header greeting and Sidebar profile card.
+   - Clicking **Logout** immediately clears the session cookie and redirects to `/login`.
 
 ---
 
@@ -140,10 +112,16 @@ npm run db:seed
 # 1. Install Dependencies
 npm install
 
-# 2. Start Development Server
+# 2. Push Schema to Neon Database (if not done yet)
+npm run db:push
+
+# 3. Seed Default Categories (if not done yet)
+npm run db:seed
+
+# 4. Start Development Server
 npm run dev
 
-# 3. Build for Production
+# 5. Build for Production
 npm run build
 npm start
 ```

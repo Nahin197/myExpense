@@ -4,6 +4,7 @@ import React from "react";
 import { Menu, Sun, Moon, Plus, Calendar, Bell } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { useTheme } from "@/context/ThemeContext";
+import { useAuth } from "@/context/AuthContext";
 
 export default function Header({
   onOpenSidebar,
@@ -12,6 +13,7 @@ export default function Header({
   setSelectedMonth,
 }) {
   const { theme, toggleTheme, mounted } = useTheme();
+  const { user } = useAuth();
 
   const months = [
     { value: "2026-11", label: "November 2026" },
@@ -35,7 +37,7 @@ export default function Header({
 
           <div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Welcome back, Alex 👋
+              Welcome back, {user?.name || "there"} 👋
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
               Here is your financial summary and activities for this period.
