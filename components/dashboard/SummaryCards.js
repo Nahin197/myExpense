@@ -5,19 +5,33 @@ import { Wallet, TrendingUp, TrendingDown, PiggyBank, ArrowUpRight, ArrowDownRig
 import { Card, CardContent } from "@/components/ui/Card";
 import { formatCurrency } from "@/lib/utils";
 
-export default function SummaryCards({ transactions = [] }) {
-  // Financial calculations based on actual transactions
-  const totalIncome = transactions
-    .filter((t) => t.type === "INCOME")
-    .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+export default function SummaryCards({ transactions = [], summary = null }) {
+  // Use real backend aggregates if provided, otherwise compute from local transactions
+  let totalBalance, totalIncome, totalExpense, monthlySavings, savingsRate, incomeCount, expenseCount;
 
-  const totalExpense = transactions
-    .filter((t) => t.type === "EXPENSE")
-    .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+  if (summary) {
+    totalBalance = summary.totalBalance ?? 0;
+    totalIncome = summary.totalIncome ?? 0;
+    totalExpense = summary.totalExpense ?? 0;
+    monthlySavings = summary.monthlySavings ?? 0;
+    savingsRate = summary.savingsRate ?? 0;
+    incomeCount = transactions.filter((t) => t.type === "INCOME").length;
+    expenseCount = transactions.filter((t) => t.type === "EXPENSE").length;
+  } else {
+    totalIncome = transactions
+      .filter((t) => t.type === "INCOME")
+      .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
-  const totalBalance = totalIncome - totalExpense;
-  const monthlySavings = totalIncome - totalExpense;
-  const savingsRate = totalIncome > 0 ? ((monthlySavings / totalIncome) * 100).toFixed(1) : 0;
+    totalExpense = transactions
+      .filter((t) => t.type === "EXPENSE")
+      .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+    totalBalance = totalIncome - totalExpense;
+    monthlySavings = totalIncome - totalExpense;
+    savingsRate = totalIncome > 0 ? ((monthlySavings / totalIncome) * 100).toFixed(1) : 0;
+    incomeCount = transactions.filter((t) => t.type === "INCOME").length;
+    expenseCount = transactions.filter((t) => t.type === "EXPENSE").length;
+  }
 
   const cards = [
     {
@@ -25,9 +39,9 @@ export default function SummaryCards({ transactions = [] }) {
       amount: totalBalance,
       icon: Wallet,
       color: "emerald",
-      badgeText: "+12.5% vs last month",
-      badgeType: "positive",
-      subtext: "Current net funds",
+      badgeText: totalBalance >= 0 ? "Positive Net" : "Deficit",
+      badgeType: totalBalance >= 0 ? "positive" : "negative",
+      subtext: "Total net funds",
       iconBg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
     },
     {
@@ -35,7 +49,7 @@ export default function SummaryCards({ transactions = [] }) {
       amount: totalIncome,
       icon: TrendingUp,
       color: "teal",
-      badgeText: `${transactions.filter((t) => t.type === "INCOME").length} deposits`,
+      badgeText: `${incomeCount} deposits`,
       badgeType: "positive",
       subtext: "Active earnings & revenues",
       iconBg: "bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20",
@@ -45,7 +59,7 @@ export default function SummaryCards({ transactions = [] }) {
       amount: totalExpense,
       icon: TrendingDown,
       color: "rose",
-      badgeText: `${transactions.filter((t) => t.type === "EXPENSE").length} transactions`,
+      badgeText: `${expenseCount} transactions`,
       badgeType: "neutral",
       subtext: "Total outgoing outflow",
       iconBg: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20",
@@ -56,8 +70,8 @@ export default function SummaryCards({ transactions = [] }) {
       icon: PiggyBank,
       color: "indigo",
       badgeText: `${savingsRate}% saved rate`,
-      badgeType: "positive",
-      subtext: "Net saved this month",
+      badgeType: monthlySavings >= 0 ? "positive" : "negative",
+      subtext: "Net saved this period",
       iconBg: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20",
     },
   ];
@@ -99,6 +113,8 @@ export default function SummaryCards({ transactions = [] }) {
                   className={`inline-flex items-center gap-0.5 font-semibold px-2 py-0.5 rounded-full ${
                     card.badgeType === "positive"
                       ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
+                      : isNegative
+                      ? "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400"
                       : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                   }`}
                 >

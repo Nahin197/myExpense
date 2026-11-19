@@ -20,62 +20,32 @@ expense/
 ├── app/
 │   ├── globals.css                # Global styles, Tailwind v4 imports, theme variables
 │   ├── layout.js                  # Root layout with ThemeProvider, AuthProvider, and font variables
-│   ├── page.js                    # Authenticated Master Dashboard
+│   ├── page.js                    # Server Component page shell with Suspense boundary
 │   ├── login/
 │   │   └── page.js                # Secure Sign-in page
 │   ├── register/
 │   │   └── page.js                # User registration page
 │   └── api/                       # REST API Route Handlers
-│       ├── auth/
-│       │   ├── register/route.js     # User registration endpoint
-│       │   ├── login/route.js        # Authentication & session creation
-│       │   ├── logout/route.js       # Clear session cookie
-│       │   └── session/route.js      # Current authenticated user session
-│       ├── transactions/
-│       │   ├── route.js              # GET (paginated/filtered), POST
-│       │   └── [id]/route.js         # GET, PUT, DELETE single transaction
-│       ├── categories/
-│       │   ├── route.js              # GET (default + custom), POST
-│       │   └── [id]/route.js         # PUT, DELETE category
-│       ├── budgets/
-│       │   ├── route.js              # GET (with actual spending), POST
-│       │   └── [id]/route.js         # PUT, DELETE budget
-│       ├── savings-goals/
-│       │   ├── route.js              # GET (with progress), POST
-│       │   └── [id]/route.js         # PUT, DELETE savings goal
-│       ├── dashboard/
-│       │   ├── summary/route.js      # Dynamic database summary cards
-│       │   └── analytics/route.js    # Monthly trend & category analytics
-│       └── reports/
-│           ├── monthly/route.js      # 12-month breakdown
-│           ├── category/route.js     # Category-wise metrics
-│           └── export/route.js       # Filtered CSV export generator
+│       ├── auth/                  # Registration, login, logout, session
+│       ├── transactions/          # GET (paginated/filtered), POST, PUT, DELETE
+│       ├── categories/            # GET (system + custom), POST, PUT, DELETE
+│       ├── budgets/               # GET (with dynamic expense spending), POST, PUT, DELETE
+│       ├── savings-goals/         # GET, POST, PUT, DELETE
+│       ├── dashboard/             # Live database summary cards & analytics charts
+│       └── reports/               # Monthly, category, and CSV export
 ├── components/
-│   ├── ui/                        # Reusable base UI components
-│   │   ├── Button.js              # Multi-variant button component
-│   │   ├── Card.js                # Card containers with header, content, and footer
-│   │   ├── Badge.js               # Status and category badges
-│   │   ├── Input.js               # Accessible input and select components
-│   │   └── Modal.js               # Dialog overlay with backdrop and escape handling
-│   ├── layout/
-│   │   ├── Sidebar.js             # Responsive collapsible navigation with user info & logout
-│   │   └── Header.js              # Top navigation bar with theme toggler, user greeting, and actions
-│   └── dashboard/
-│       ├── SummaryCards.js        # Net Balance, Income, Expenses, Monthly Savings cards
-│       ├── IncomeExpenseChart.js  # Recharts dual bar chart for monthly comparisons
-│       ├── CategoryPieChart.js    # Recharts donut chart for category distribution
-│       ├── RecentTransactions.js  # Transaction table with search, filter, and delete
-│       ├── BudgetProgress.js      # Category budget health bars with warning levels
-│       ├── SavingsGoalList.js     # Savings targets with progress percentages
-│       └── AddTransactionModal.js # Interactive form to record new transactions
+│   ├── ui/                        # Reusable base UI components (Button, Card, Badge, Input, Modal)
+│   ├── layout/                    # Responsive Sidebar & Header with dynamic user context
+│   ├── categories/                # Custom Categories view, color palette picker, add/edit modal
+│   ├── transactions/              # Full transaction table, debounced search, filters, pagination, edit modal
+│   └── dashboard/                 # Live Dashboard Client, Recharts, summary cards, modals
 ├── context/
 │   ├── AuthContext.js             # User session, login, register, and logout state
 │   └── ThemeContext.js            # Light/Dark mode state and persistence
 ├── lib/
 │   ├── auth.js                    # JWT session creation, validation, password hashing
 │   ├── prisma.js                  # Singleton Prisma Client for PostgreSQL
-│   ├── utils.js                   # Class merging (cn), currency and date formatting
-│   └── mock-data.js               # Seed categories and initial records
+│   └── utils.js                   # Class merging (cn), currency and date formatting
 ├── middleware.js                  # Edge Route Protection & Authentication Guard
 ├── prisma/
 │   ├── schema.prisma              # PostgreSQL schema with User, Category, Transaction, Budget, SavingsGoal
@@ -86,23 +56,29 @@ expense/
 
 ---
 
-## Authentication & Security (Phase 3)
+## Features Implemented
 
-1. **User Registration** (`/register`):
-   - Full name, valid email, password (min 6 characters), and password confirmation.
-   - Secure server-side hashing with `bcryptjs`.
-   - Prevents duplicate email signups.
-   - Automatically issues HTTP-only session cookie upon registration.
-2. **User Login** (`/login`):
-   - Authenticates credentials against PostgreSQL.
-   - Issues cryptographically signed JWT stored in a secure `spendwise_session` HTTP-only cookie.
-3. **Route Protection Middleware** (`middleware.js`):
-   - Intercepts requests at the Edge.
-   - Unauthenticated visitors attempting to view the dashboard are redirected to `/login`.
-   - Authenticated users attempting to visit `/login` or `/register` are redirected to `/`.
-4. **User State & Logout**:
-   - `AuthProvider` verifies session on initial load and syncs user info to the Header greeting and Sidebar profile card.
-   - Clicking **Logout** immediately clears the session cookie and redirects to `/login`.
+### Phase 1 & 2: Architecture & Live Database
+- **Neon PostgreSQL & Prisma ORM**: All private records strictly partitioned by `userId`. Money amounts stored as `Decimal(12, 2)` to eliminate floating-point calculation inaccuracies.
+- **Category Seed**: 16 standard income and expense categories loaded in database.
+
+### Phase 3: Authentication & Route Protection
+- **Registration & Login**: Secure password hashing with `bcryptjs`, cryptographically signed JWT sessions via `jose` in HTTP-only cookies.
+- **Edge Middleware**: Protects dashboard routes and redirects unauthorized visitors.
+
+### Phase 4: Transaction & Category Management
+- **Transactions Management**:
+  - Live CRUD: Create, View, Edit, and Delete transactions persisted directly in PostgreSQL.
+  - Multi-parameter filtering: Filter by Income/Expense, Category, Payment Method (Cash, Bank, Card, bKash, Nagad), and Date Range.
+  - Live debounced search by title and note.
+  - Dynamic sorting by Date (newest/oldest) and Amount (high/low).
+  - Server-side pagination with custom limits and page navigation.
+- **Category Management**:
+  - View all system defaults and user-created custom categories.
+  - Create and edit custom categories with color palette presets and icon tags.
+  - Safe deletion: Prevents deleting categories that are associated with existing transactions.
+- **Live Database Calculations**:
+  - Total Balance, Total Income, Total Expenses, and Monthly Savings recalculate directly from PostgreSQL records.
 
 ---
 

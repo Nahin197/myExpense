@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import SummaryCards from "@/components/dashboard/SummaryCards";
@@ -10,26 +10,26 @@ import RecentTransactions from "@/components/dashboard/RecentTransactions";
 import BudgetProgress from "@/components/dashboard/BudgetProgress";
 import SavingsGoalList from "@/components/dashboard/SavingsGoalList";
 import AddTransactionModal from "@/components/dashboard/AddTransactionModal";
-import {
-  INITIAL_TRANSACTIONS,
-  INITIAL_BUDGETS,
-  INITIAL_SAVINGS_GOALS,
-  MONTHLY_ANALYTICS_DATA,
-} from "@/lib/mock-data";
+import TransactionsView from "@/components/transactions/TransactionsView";
+import CategoriesView from "@/components/categories/CategoriesView";
 import { CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 export default function DashboardClient() {
-  const { user, loading } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("dashboard");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState("2026-11");
 
-  // In-memory interactive state for Phase 1 prototype
-  const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
-  const [budgets, setBudgets] = useState(INITIAL_BUDGETS);
-  const [savingsGoals, setSavingsGoals] = useState(INITIAL_SAVINGS_GOALS);
+  // Real Database State
+  const [categories, setCategories] = useState([]);
+  const [transactions, setTransactions] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
+  const [budgets, setBudgets] = useState([]);
+  const [savingsGoals, setSavingsGoals] = useState([]);
+  const [loadingData, setLoadingData] = useState(true);
   const [toastMessage, setToastMessage] = useState(null);
 
   const showToast = (message) => {
@@ -39,51 +39,94 @@ export default function DashboardClient() {
     }, 3500);
   };
 
-  // Add new transaction and update category budget spending dynamically
-  const handleAddTransaction = (newTx) => {
-    setTransactions((prev) => [newTx, ...prev]);
+  const loadDashboardData = useCallback(async () => {
+    if (!user) return;
+    setLoadingData(true);
 
-    // If it's an expense, update corresponding budget category spent
-    if (newTx.type === "EXPENSE") {
-      setBudgets((prevBudgets) =>
-        prevBudgets.map((b) => {
-          if (b.categoryId === newTx.categoryId) {
-            return {
-              ...b,
-              spent: Number(b.spent || 0) + Number(newTx.amount || 0),
-            };
-          }
-          return b;
-        })
-      );
+    try {
+      const [yearStr, monthStr] = selectedMonth.split("-");
+      const month = parseInt(monthStr, 10);
+      const year = parseInt(yearStr, 10);
+
+      const [catRes, txRes, sumRes, anaRes, budRes, savRes] = await Promise.all([
+        fetch("/api/categories"),
+        fetch(`/api/transactions?limit=7&sortBy=date&sortOrder=desc`),
+        fetch(`/api/dashboard/summary?month=${month}&year=${year}`),
+        fetch(`/api/dashboard/analytics?month=${month}&year=${year}`),
+        fetch(`/api/budgets?month=${month}&year=${year}`),
+        fetch(`/api/savings-goals`),
+      ]);
+
+      if (catRes.ok) {
+        const catData = await catRes.json();
+        setCategories(catData.categories || []);
+      }
+
+      if (txRes.ok) {
+        const txData = await txRes.json();
+        setTransactions(
+          (txData.transactions || []).map((t) => ({
+            ...t,
+            categoryName: t.category?.name || "Other",
+            categoryColor: t.category?.color || "#94A3B8",
+          }))
+        );
+      }
+
+      if (sumRes.ok) {
+        const sumData = await sumRes.json();
+        setSummary(sumData.summary || null);
+      }
+
+      if (anaRes.ok) {
+        const anaData = await anaRes.json();
+        setAnalytics(anaData || null);
+      }
+
+      if (budRes.ok) {
+        const budData = await budRes.json();
+        setBudgets(budData.budgets || []);
+      }
+
+      if (savRes.ok) {
+        const savData = await savRes.json();
+        setSavingsGoals(savData.goals || []);
+      }
+    } catch (err) {
+      console.error("Failed to load dashboard data:", err);
+    } finally {
+      setLoadingData(false);
     }
+  }, [user, selectedMonth]);
 
+  useEffect(() => {
+    if (user) {
+      loadDashboardData();
+    }
+  }, [user, selectedMonth, loadDashboardData]);
+
+  // When a transaction is created via modal
+  const handleAddTransactionSuccess = (newTx) => {
     showToast(`Added "${newTx.title}" successfully!`);
+    loadDashboardData();
   };
 
-  // Delete transaction
-  const handleDeleteTransaction = (id) => {
-    const tx = transactions.find((t) => t.id === id);
-    setTransactions((prev) => prev.filter((t) => t.id !== id));
+  // Delete transaction from recent transactions list
+  const handleDeleteTransaction = async (id) => {
+    if (!confirm("Are you sure you want to delete this transaction?")) return;
 
-    if (tx && tx.type === "EXPENSE") {
-      setBudgets((prevBudgets) =>
-        prevBudgets.map((b) => {
-          if (b.categoryId === tx.categoryId) {
-            return {
-              ...b,
-              spent: Math.max(0, Number(b.spent || 0) - Number(tx.amount || 0)),
-            };
-          }
-          return b;
-        })
-      );
+    try {
+      const res = await fetch(`/api/transactions/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        showToast("Transaction removed.");
+        loadDashboardData();
+      }
+    } catch (err) {
+      console.error("Delete transaction failed:", err);
     }
-
-    showToast("Transaction removed.");
   };
 
-  if (loading) {
+  if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#090d16]">
         <div className="flex flex-col items-center gap-3">
@@ -112,7 +155,7 @@ export default function DashboardClient() {
         setActiveTab={setActiveTab}
       />
 
-      {/* Main Content Area (offset by 288px on large screens for sidebar) */}
+      {/* Main Content Area */}
       <div className="flex-1 flex flex-col lg:pl-72 transition-all duration-300">
         <Header
           onOpenSidebar={() => setSidebarOpen(true)}
@@ -121,60 +164,84 @@ export default function DashboardClient() {
           setSelectedMonth={setSelectedMonth}
         />
 
-        {/* Dashboard Main Workspace */}
+        {/* Dynamic Workspace */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 max-w-7xl mx-auto w-full">
-          {activeTab === "dashboard" ? (
+          {activeTab === "dashboard" && (
             <>
               {/* Summary Cards */}
-              <SummaryCards transactions={transactions} />
+              <SummaryCards transactions={transactions} summary={summary} />
 
-              {/* Analytics Section: Income vs Expense & Category Pie */}
+              {/* Analytics Section */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-7">
-                  <IncomeExpenseChart data={MONTHLY_ANALYTICS_DATA} />
+                  <IncomeExpenseChart
+                    data={
+                      analytics?.monthlyTrend?.length
+                        ? analytics.monthlyTrend
+                        : [
+                            { month: "Jun", income: 0, expense: 0, savings: 0 },
+                            { month: "Jul", income: 0, expense: 0, savings: 0 },
+                            { month: "Aug", income: 0, expense: 0, savings: 0 },
+                            { month: "Sep", income: 0, expense: 0, savings: 0 },
+                            { month: "Oct", income: 0, expense: 0, savings: 0 },
+                            { month: "Nov", income: 0, expense: 0, savings: 0 },
+                          ]
+                    }
+                  />
                 </div>
                 <div className="lg:col-span-5">
                   <CategoryPieChart transactions={transactions} />
                 </div>
               </div>
 
-              {/* Bottom Section: Recent Transactions & Budget/Savings */}
+              {/* Bottom Section */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* Recent Transactions Table */}
                 <div className="lg:col-span-7">
                   <RecentTransactions
                     transactions={transactions}
                     onDeleteTransaction={handleDeleteTransaction}
                   />
                 </div>
-
-                {/* Right Column: Budgets and Savings Goals */}
                 <div className="lg:col-span-5 space-y-6">
                   <BudgetProgress budgets={budgets} />
                   <SavingsGoalList goals={savingsGoals} />
                 </div>
               </div>
             </>
-          ) : (
-            /* Sub-module View Placeholder */
-            <div className="p-8 sm:p-12 text-center rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
-              <div className="inline-flex p-3 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="w-8 h-8" />
-              </div>
-              <h2 className="text-xl font-bold capitalize text-slate-800 dark:text-white">
-                {activeTab} Module
-              </h2>
-              <p className="text-sm text-slate-500 max-w-md mx-auto">
-                This module UI is pre-configured and ready to connect to Prisma ORM and API route handlers in Phase 2 through Phase 6.
-              </p>
-              <button
-                onClick={() => setActiveTab("dashboard")}
-                className="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer"
-              >
-                Return to Dashboard Overview
-              </button>
-            </div>
           )}
+
+          {activeTab === "transactions" && (
+            <TransactionsView
+              onOpenAddModal={() => setIsAddModalOpen(true)}
+              categories={categories}
+            />
+          )}
+
+          {activeTab === "categories" && (
+            <CategoriesView onCategoryChange={loadDashboardData} />
+          )}
+
+          {activeTab !== "dashboard" &&
+            activeTab !== "transactions" &&
+            activeTab !== "categories" && (
+              <div className="p-8 sm:p-12 text-center rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
+                <div className="inline-flex p-3 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 className="w-8 h-8" />
+                </div>
+                <h2 className="text-xl font-bold capitalize text-slate-800 dark:text-white">
+                  {activeTab} Module
+                </h2>
+                <p className="text-sm text-slate-500 max-w-md mx-auto">
+                  This module backend is configured and will be connected in Phase 5 & 6.
+                </p>
+                <button
+                  onClick={() => setActiveTab("dashboard")}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer"
+                >
+                  Return to Dashboard Overview
+                </button>
+              </div>
+            )}
         </main>
       </div>
 
@@ -182,7 +249,8 @@ export default function DashboardClient() {
       <AddTransactionModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
-        onAddTransaction={handleAddTransaction}
+        onAddTransaction={handleAddTransactionSuccess}
+        categories={categories}
       />
     </div>
   );

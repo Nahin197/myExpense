@@ -1,71 +1,109 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Plus, ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
-import { DEFAULT_CATEGORIES, PAYMENT_METHODS } from "@/lib/mock-data";
+import { PAYMENT_METHODS } from "@/lib/mock-data";
 
-export default function AddTransactionModal({ isOpen, onClose, onAddTransaction }) {
+export default function AddTransactionModal({
+  isOpen,
+  onClose,
+  onAddTransaction,
+  categories: propCategories = [],
+}) {
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
-  const [type, setType] = useState("EXPENSE"); // "INCOME" or "EXPENSE"
-  const [categoryId, setCategoryId] = useState("cat-exp-1");
+  const [type, setType] = useState("EXPENSE");
+  const [categoryId, setCategoryId] = useState("");
   const [date, setDate] = useState("2026-11-20");
   const [paymentMethod, setPaymentMethod] = useState("Card");
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [categories, setCategories] = useState(propCategories);
 
-  // Filter categories by selected type
-  const availableCategories = DEFAULT_CATEGORIES.filter((c) => c.type === type);
+  // Fetch categories if not provided
+  useEffect(() => {
+    if (propCategories.length > 0) {
+      setCategories(propCategories);
+    } else if (isOpen) {
+      fetch("/api/categories")
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.categories) setCategories(data.categories);
+        })
+        .catch(console.error);
+    }
+  }, [propCategories, isOpen]);
 
-  // Sync category when type changes
+  // Set default category when type or categories change
+  useEffect(() => {
+    const matching = categories.filter((c) => c.type === type);
+    if (matching.length > 0 && (!categoryId || !matching.some((c) => c.id === categoryId))) {
+      setCategoryId(matching[0].id);
+    }
+  }, [type, categories]);
+
+  const availableCategories = categories.filter((c) => c.type === type);
+
   const handleTypeChange = (newType) => {
     setType(newType);
-    const firstCat = DEFAULT_CATEGORIES.find((c) => c.type === newType);
-    if (firstCat) setCategoryId(firstCat.id);
+    const matching = categories.filter((c) => c.type === newType);
+    if (matching.length > 0) setCategoryId(matching[0].id);
   };
 
   const validate = () => {
     const errs = {};
-    if (!title.trim()) errs.title = "Transaction title is required";
+    if (!title.trim()) errs.title = "Transaction title is required.";
     if (!amount || isNaN(amount) || Number(amount) <= 0) {
-      errs.amount = "Amount must be a positive number greater than 0";
+      errs.amount = "Amount must be a positive number greater than zero.";
     }
-    if (!categoryId) errs.category = "Please select a category";
-    if (!date) errs.date = "Please select a valid date";
+    if (!categoryId) errs.category = "Please select a category.";
+    if (!date) errs.date = "Please select a valid date.";
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
 
-    const selectedCategory = DEFAULT_CATEGORIES.find((c) => c.id === categoryId);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          amount: parseFloat(amount),
+          type,
+          categoryId,
+          date,
+          paymentMethod,
+          note: note.trim() || undefined,
+        }),
+      });
 
-    const newTx = {
-      id: `tx-${Date.now()}`,
-      title: title.trim(),
-      amount: parseFloat(amount),
-      type,
-      categoryId,
-      categoryName: selectedCategory ? selectedCategory.name : "Other",
-      categoryColor: selectedCategory ? selectedCategory.color : "#94A3B8",
-      date,
-      paymentMethod,
-      note: note.trim() || undefined,
-    };
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to create transaction.");
+      }
 
-    onAddTransaction(newTx);
-    onClose();
+      onAddTransaction(data.transaction);
+      onClose();
 
-    // Reset form
-    setTitle("");
-    setAmount("");
-    setNote("");
-    setErrors({});
+      // Reset fields
+      setTitle("");
+      setAmount("");
+      setNote("");
+      setErrors({});
+    } catch (err) {
+      setErrors({ form: err.message || "Failed to create transaction." });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -73,9 +111,15 @@ export default function AddTransactionModal({ isOpen, onClose, onAddTransaction 
       isOpen={isOpen}
       onClose={onClose}
       title="Add New Transaction"
-      description="Record an income or expense with category and payment details"
+      description="Record an income or expense into your PostgreSQL database"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {errors.form && (
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-600 dark:text-rose-400 font-medium">
+            {errors.form}
+          </div>
+        )}
+
         {/* Type selector toggle */}
         <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl">
           <button
@@ -107,10 +151,11 @@ export default function AddTransactionModal({ isOpen, onClose, onAddTransaction 
         {/* Title */}
         <Input
           label="Transaction Title *"
-          placeholder="e.g. Grocery shopping, Client payment, Dinner"
+          placeholder="e.g. Grocery shopping, Freelance payout, Dinner"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           error={errors.title}
+          required
         />
 
         {/* Amount & Date Grid */}
@@ -124,6 +169,7 @@ export default function AddTransactionModal({ isOpen, onClose, onAddTransaction 
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             error={errors.amount}
+            required
           />
 
           <Input
@@ -132,6 +178,7 @@ export default function AddTransactionModal({ isOpen, onClose, onAddTransaction 
             value={date}
             onChange={(e) => setDate(e.target.value)}
             error={errors.date}
+            required
           />
         </div>
 
@@ -173,14 +220,15 @@ export default function AddTransactionModal({ isOpen, onClose, onAddTransaction 
 
         {/* Form Actions */}
         <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={loading}>
             Cancel
           </Button>
           <Button
             type="submit"
             variant="primary"
+            loading={loading}
             icon={Plus}
-            className="shadow-sm shadow-emerald-600/30"
+            className="shadow-sm shadow-emerald-600/30 font-semibold"
           >
             Save Transaction
           </Button>
