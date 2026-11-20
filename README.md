@@ -91,6 +91,59 @@ expense/
 - **Account Settings & Preferences**:
   - Profile identity overview, password security status, Neon PostgreSQL connection health, and theme switching.
 
+### Phase 7: Automated Testing & Verification
+- **Automated API Smoke Test Suite (`tests/api-smoke.mjs`)**:
+  - End-to-end integration verification across all 17 REST API endpoints.
+  - Covers user registration, session extraction, transaction CRUD, dynamic filtering, category protection, budget calculations, savings goals deposits, and streaming CSV export.
+- **Playwright E2E Test Suite (`tests/e2e/spendwise.spec.js`)**:
+  - Browser tests for login, registration, dashboard rendering, responsive mobile views, and route protection guards.
+
+### Phase 8: Production Deployment Ready
+- Configured for 1-click deployment on **Vercel** with **Neon Cloud PostgreSQL**.
+- `postinstall` hook runs `prisma generate` seamlessly during Vercel builds.
+
+---
+
+## Testing
+
+SpendWise includes an automated API verification suite that runs against the active database:
+
+```bash
+# Run the 9-suite REST API smoke tests
+npm run test:api
+
+# Run the Playwright browser E2E tests
+npm run test:e2e
+```
+
+---
+
+## Vercel Deployment Guide
+
+Deploying SpendWise to Vercel with Neon PostgreSQL takes under 3 minutes:
+
+### 1. Push Code to GitHub
+Ensure your repository is pushed to GitHub (e.g. `https://github.com/Nahin197/myExpense.git`).
+
+### 2. Import into Vercel
+1. Go to [vercel.com](https://vercel.com) and log in.
+2. Click **"Add New..."** > **"Project"**.
+3. Import your `myExpense` repository.
+4. Framework Preset will automatically detect **Next.js**.
+
+### 3. Configure Environment Variables
+In Vercel's Project Settings > **Environment Variables**, add:
+- `DATABASE_URL`: Your Neon PostgreSQL pooled connection string (e.g., `postgresql://spendwise_owner:xxx@ep-xxx-pooler.ap-southeast-1.aws.neon.tech/spendwise?sslmode=require&channel_binding=require`)
+- `JWT_SECRET`: A secure random secret string (at least 32 characters long)
+- `NEXT_PUBLIC_APP_URL`: Your production Vercel domain (e.g. `https://my-expense-tracker.vercel.app`)
+
+### 4. Deploy
+Click **Deploy**. Vercel will run:
+- `postinstall: prisma generate` (automatically creates the Prisma engine)
+- `next build` (builds the Next.js App Router application with zero errors)
+
+Once deployed, your full-stack SpendWise application is live on your production URL.
+
 ---
 
 ## Getting Started Locally
