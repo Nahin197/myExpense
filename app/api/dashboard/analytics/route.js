@@ -61,47 +61,49 @@ export async function GET(req) {
           : 0,
     }));
 
-    // 2. Rolling 6-month Income vs. Expense monthly data
+    // 2. Rolling 6-month Income vs. Expense monthly data (Computed in parallel for optimal speed)
     const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const monthlyTrend = [];
+    const monthOffsets = [5, 4, 3, 2, 1, 0];
 
-    for (let i = 5; i >= 0; i--) {
-      const targetDate = new Date(year, month - 1 - i, 1);
-      const m = targetDate.getMonth();
-      const y = targetDate.getFullYear();
-      const mStart = new Date(y, m, 1);
-      const mEnd = new Date(y, m + 1, 0, 23, 59, 59, 999);
+    const monthlyTrend = await Promise.all(
+      monthOffsets.map(async (i) => {
+        const targetDate = new Date(year, month - 1 - i, 1);
+        const m = targetDate.getMonth();
+        const y = targetDate.getFullYear();
+        const mStart = new Date(y, m, 1);
+        const mEnd = new Date(y, m + 1, 0, 23, 59, 59, 999);
 
-      const [inc, exp] = await Promise.all([
-        prisma.transaction.aggregate({
-          where: {
-            userId: user.id,
-            type: "INCOME",
-            date: { gte: mStart, lte: mEnd },
-          },
-          _sum: { amount: true },
-        }),
-        prisma.transaction.aggregate({
-          where: {
-            userId: user.id,
-            type: "EXPENSE",
-            date: { gte: mStart, lte: mEnd },
-          },
-          _sum: { amount: true },
-        }),
-      ]);
+        const [inc, exp] = await Promise.all([
+          prisma.transaction.aggregate({
+            where: {
+              userId: user.id,
+              type: "INCOME",
+              date: { gte: mStart, lte: mEnd },
+            },
+            _sum: { amount: true },
+          }),
+          prisma.transaction.aggregate({
+            where: {
+              userId: user.id,
+              type: "EXPENSE",
+              date: { gte: mStart, lte: mEnd },
+            },
+            _sum: { amount: true },
+          }),
+        ]);
 
-      const incomeVal = Number(inc._sum.amount || 0);
-      const expenseVal = Number(exp._sum.amount || 0);
+        const incomeVal = Number(inc._sum.amount || 0);
+        const expenseVal = Number(exp._sum.amount || 0);
 
-      monthlyTrend.push({
-        month: monthNames[m],
-        year: y,
-        income: incomeVal,
-        expense: expenseVal,
-        savings: incomeVal - expenseVal,
-      });
-    }
+        return {
+          month: monthNames[m],
+          year: y,
+          income: incomeVal,
+          expense: expenseVal,
+          savings: incomeVal - expenseVal,
+        };
+      })
+    );
 
     return NextResponse.json({
       period: { month, year },

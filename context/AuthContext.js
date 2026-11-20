@@ -16,7 +16,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  // Check active session on mount
+  // Check active session on mount & restore cached user immediately to eliminate waterfalls
   const checkSession = async () => {
     try {
       const res = await fetch("/api/auth/session");
@@ -24,11 +24,20 @@ export function AuthProvider({ children }) {
         const data = await res.json();
         if (data.authenticated && data.user) {
           setUser(data.user);
+          try {
+            localStorage.setItem("spendwise_user", JSON.stringify(data.user));
+          } catch {}
         } else {
           setUser(null);
+          try {
+            localStorage.removeItem("spendwise_user");
+          } catch {}
         }
       } else {
         setUser(null);
+        try {
+          localStorage.removeItem("spendwise_user");
+        } catch {}
       }
     } catch (err) {
       console.error("Session check failed:", err);
@@ -39,6 +48,14 @@ export function AuthProvider({ children }) {
   };
 
   useEffect(() => {
+    // Instant user recovery on client mount
+    try {
+      const cached = localStorage.getItem("spendwise_user");
+      if (cached) {
+        setUser(JSON.parse(cached));
+        setLoading(false);
+      }
+    } catch {}
     checkSession();
   }, []);
 
@@ -55,6 +72,9 @@ export function AuthProvider({ children }) {
     }
 
     setUser(data.user);
+    try {
+      localStorage.setItem("spendwise_user", JSON.stringify(data.user));
+    } catch {}
     router.push("/");
     router.refresh();
     return data.user;
@@ -73,6 +93,9 @@ export function AuthProvider({ children }) {
     }
 
     setUser(data.user);
+    try {
+      localStorage.setItem("spendwise_user", JSON.stringify(data.user));
+    } catch {}
     router.push("/");
     router.refresh();
     return data.user;
@@ -85,6 +108,10 @@ export function AuthProvider({ children }) {
       console.error("Logout request failed:", err);
     } finally {
       setUser(null);
+      try {
+        localStorage.removeItem("spendwise_user");
+        sessionStorage.clear();
+      } catch {}
       router.push("/login");
       router.refresh();
     }

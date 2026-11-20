@@ -43,61 +43,54 @@ export default function DashboardClient() {
     }, 3500);
   };
 
+  // Instant UI hydration from sessionStorage cache to eliminate 4-second initial blank wait
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem(`spendwise_overview_${selectedMonth}`);
+      if (cached) {
+        const data = JSON.parse(cached);
+        if (data.categories) setCategories(data.categories);
+        if (data.transactions) setTransactions(data.transactions);
+        if (data.summary) setSummary(data.summary);
+        if (data.analytics) setAnalytics(data.analytics);
+        if (data.budgets) setBudgets(data.budgets);
+        if (data.savingsGoals) setSavingsGoals(data.savingsGoals);
+        setLoadingData(false);
+      }
+    } catch {}
+  }, [selectedMonth]);
+
   const loadDashboardData = useCallback(async () => {
     if (!user) return;
-    setLoadingData(true);
 
     try {
       const [yearStr, monthStr] = selectedMonth.split("-");
       const month = parseInt(monthStr, 10);
       const year = parseInt(yearStr, 10);
 
-      const [catRes, txRes, sumRes, anaRes, budRes, savRes] = await Promise.all([
-        fetch("/api/categories"),
-        fetch(`/api/transactions?limit=7&sortBy=date&sortOrder=desc`),
-        fetch(`/api/dashboard/summary?month=${month}&year=${year}`),
-        fetch(`/api/dashboard/analytics?month=${month}&year=${year}`),
-        fetch(`/api/budgets?month=${month}&year=${year}`),
-        fetch(`/api/savings-goals`),
-      ]);
-
-      if (catRes.ok) {
-        const catData = await catRes.json();
-        setCategories(catData.categories || []);
-      }
-
-      if (txRes.ok) {
-        const txData = await txRes.json();
+      // Fetch unified overview in a single network roundtrip
+      const res = await fetch(`/api/dashboard/overview?month=${month}&year=${year}`);
+      if (res.ok) {
+        const data = await res.json();
+        setCategories(data.categories || []);
         setTransactions(
-          (txData.transactions || []).map((t) => ({
+          (data.transactions || []).map((t) => ({
             ...t,
-            categoryName: t.category?.name || "Other",
-            categoryColor: t.category?.color || "#94A3B8",
+            categoryName: t.category?.name || t.categoryName || "Other",
+            categoryColor: t.category?.color || t.categoryColor || "#94A3B8",
           }))
         );
-      }
+        setSummary(data.summary || null);
+        setAnalytics(data.analytics || null);
+        setBudgets(data.budgets || []);
+        setSavingsGoals(data.savingsGoals || []);
 
-      if (sumRes.ok) {
-        const sumData = await sumRes.json();
-        setSummary(sumData.summary || null);
-      }
-
-      if (anaRes.ok) {
-        const anaData = await anaRes.json();
-        setAnalytics(anaData || null);
-      }
-
-      if (budRes.ok) {
-        const budData = await budRes.json();
-        setBudgets(budData.budgets || []);
-      }
-
-      if (savRes.ok) {
-        const savData = await savRes.json();
-        setSavingsGoals(savData.goals || []);
+        try {
+          sessionStorage.setItem(`spendwise_overview_${selectedMonth}`, JSON.stringify(data));
+        } catch {}
       }
     } catch (err) {
-      console.error("Failed to load dashboard data:", err);
+      console.error("Failed to load dashboard overview data:", err);
     } finally {
       setLoadingData(false);
     }
