@@ -20,7 +20,12 @@ export default function BudgetProgress({ budgets = [] }) {
       </CardHeader>
 
       <CardContent className="space-y-4 flex-1">
-        {budgets.map((budget) => {
+        {budgets.length === 0 ? (
+          <div className="py-8 text-center text-slate-400 text-xs">
+            No budgets defined for this month. Go to the Budgets tab to set spending limits.
+          </div>
+        ) : (
+          budgets.map((budget) => {
           const limit = Number(budget.amount || 0);
           const spent = Number(budget.spent || 0);
           const remaining = limit - spent;
@@ -88,7 +93,7 @@ export default function BudgetProgress({ budgets = [] }) {
               </div>
             </div>
           );
-        })}
+        }))}
       </CardContent>
     </Card>
   );

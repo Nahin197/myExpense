@@ -20,7 +20,12 @@ export default function SavingsGoalList({ goals = [] }) {
       </CardHeader>
 
       <CardContent className="space-y-4 flex-1">
-        {goals.map((goal) => {
+        {goals.length === 0 ? (
+          <div className="py-8 text-center text-slate-400 text-xs">
+            No savings goals set yet. Go to Savings Goals tab to create a target.
+          </div>
+        ) : (
+          goals.map((goal) => {
           const target = Number(goal.targetAmount || 0);
           const current = Number(goal.currentAmount || 0);
           const remaining = Math.max(0, target - current);
@@ -74,7 +79,7 @@ export default function SavingsGoalList({ goals = [] }) {
               </div>
             </div>
           );
-        })}
+        }))}
       </CardContent>
     </Card>
   );

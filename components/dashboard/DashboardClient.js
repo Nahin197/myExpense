@@ -12,6 +12,8 @@ import SavingsGoalList from "@/components/dashboard/SavingsGoalList";
 import AddTransactionModal from "@/components/dashboard/AddTransactionModal";
 import TransactionsView from "@/components/transactions/TransactionsView";
 import CategoriesView from "@/components/categories/CategoriesView";
+import BudgetsView from "@/components/budgets/BudgetsView";
+import SavingsView from "@/components/savings/SavingsView";
 import { CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
@@ -221,9 +223,22 @@ export default function DashboardClient() {
             <CategoriesView onCategoryChange={loadDashboardData} />
           )}
 
+          {activeTab === "budgets" && (
+            <BudgetsView
+              categories={categories}
+              onBudgetChange={loadDashboardData}
+            />
+          )}
+
+          {activeTab === "savings" && (
+            <SavingsView onGoalChange={loadDashboardData} />
+          )}
+
           {activeTab !== "dashboard" &&
             activeTab !== "transactions" &&
-            activeTab !== "categories" && (
+            activeTab !== "categories" &&
+            activeTab !== "budgets" &&
+            activeTab !== "savings" && (
               <div className="p-8 sm:p-12 text-center rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
                 <div className="inline-flex p-3 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="w-8 h-8" />
@@ -232,7 +247,7 @@ export default function DashboardClient() {
                   {activeTab} Module
                 </h2>
                 <p className="text-sm text-slate-500 max-w-md mx-auto">
-                  This module backend is configured and will be connected in Phase 5 & 6.
+                  This module backend is configured and will be connected in Phase 6.
                 </p>
                 <button
                   onClick={() => setActiveTab("dashboard")}

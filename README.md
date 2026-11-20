@@ -38,6 +38,8 @@ expense/
 │   ├── layout/                    # Responsive Sidebar & Header with dynamic user context
 │   ├── categories/                # Custom Categories view, color palette picker, add/edit modal
 │   ├── transactions/              # Full transaction table, debounced search, filters, pagination, edit modal
+│   ├── budgets/                   # Monthly budgets management, progress bars, 3-tier warning indicators
+│   ├── savings/                   # Savings goals cards, target milestones, deposit modal
 │   └── dashboard/                 # Live Dashboard Client, Recharts, summary cards, modals
 ├── context/
 │   ├── AuthContext.js             # User session, login, register, and logout state
@@ -67,18 +69,23 @@ expense/
 - **Edge Middleware**: Protects dashboard routes and redirects unauthorized visitors.
 
 ### Phase 4: Transaction & Category Management
-- **Transactions Management**:
-  - Live CRUD: Create, View, Edit, and Delete transactions persisted directly in PostgreSQL.
-  - Multi-parameter filtering: Filter by Income/Expense, Category, Payment Method (Cash, Bank, Card, bKash, Nagad), and Date Range.
-  - Live debounced search by title and note.
-  - Dynamic sorting by Date (newest/oldest) and Amount (high/low).
-  - Server-side pagination with custom limits and page navigation.
-- **Category Management**:
-  - View all system defaults and user-created custom categories.
-  - Create and edit custom categories with color palette presets and icon tags.
-  - Safe deletion: Prevents deleting categories that are associated with existing transactions.
-- **Live Database Calculations**:
-  - Total Balance, Total Income, Total Expenses, and Monthly Savings recalculate directly from PostgreSQL records.
+- **Transactions Management**: Live CRUD, multi-parameter filtering (type, category, payment method, date range), live debounced search, dynamic sorting, server-side pagination, edit and delete actions.
+- **Category Management**: View defaults + create/edit custom categories with colors and icons, deletion protection for categories linked to active transactions.
+
+### Phase 5: Budget & Savings Goals Management
+- **Monthly Budgets**:
+  - Set category spending limits per month/year.
+  - Automatically calculates actual spending vs. limit (`Remaining = Limit - Total Category Expenses`).
+  - 3-tier visual status indicators:
+    * **Normal (<80%)**: On Track (Emerald)
+    * **Warning (80% - 99%)**: Near Limit (Amber)
+    * **Exceeded (≥100%)**: Budget Exceeded (Rose)
+  - Summary metrics: Total Allocated, Total Spent, Remaining Budget, Over-budget Alerts count.
+- **Savings Goals**:
+  - Target amount, current saved amount, deadline date, and optional description.
+  - Dynamic progress tracking: `(Current Amount / Target Amount) * 100`.
+  - Quick deposit flow to contribute funds toward goals.
+  - Completion milestones and visual status badges.
 
 ---
 
