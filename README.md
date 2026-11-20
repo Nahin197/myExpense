@@ -40,6 +40,8 @@ expense/
 │   ├── transactions/              # Full transaction table, debounced search, filters, pagination, edit modal
 │   ├── budgets/                   # Monthly budgets management, progress bars, 3-tier warning indicators
 │   ├── savings/                   # Savings goals cards, target milestones, deposit modal
+│   ├── reports/                   # Financial analytics, Recharts graphs, CSV export center
+│   ├── settings/                  # User profile, cloud database connection health, theme switch
 │   └── dashboard/                 # Live Dashboard Client, Recharts, summary cards, modals
 ├── context/
 │   ├── AuthContext.js             # User session, login, register, and logout state
@@ -73,19 +75,21 @@ expense/
 - **Category Management**: View defaults + create/edit custom categories with colors and icons, deletion protection for categories linked to active transactions.
 
 ### Phase 5: Budget & Savings Goals Management
-- **Monthly Budgets**:
-  - Set category spending limits per month/year.
-  - Automatically calculates actual spending vs. limit (`Remaining = Limit - Total Category Expenses`).
-  - 3-tier visual status indicators:
-    * **Normal (<80%)**: On Track (Emerald)
-    * **Warning (80% - 99%)**: Near Limit (Amber)
-    * **Exceeded (≥100%)**: Budget Exceeded (Rose)
-  - Summary metrics: Total Allocated, Total Spent, Remaining Budget, Over-budget Alerts count.
-- **Savings Goals**:
-  - Target amount, current saved amount, deadline date, and optional description.
-  - Dynamic progress tracking: `(Current Amount / Target Amount) * 100`.
-  - Quick deposit flow to contribute funds toward goals.
-  - Completion milestones and visual status badges.
+- **Monthly Budgets**: Category limits, spending vs limit, 3-tier warning indicators (<80% Normal, 80-99% Warning, ≥100% Exceeded), remaining budget calculation.
+- **Savings Goals**: Target amounts, current saved amounts, quick deposit flow, completion milestones, deadline tracking.
+
+### Phase 6: Financial Reports, Analytics & CSV Export
+- **Financial Analytics & Multi-Charts**:
+  - Annual Income vs. Expense comparison across 12 months (Recharts Bar Chart).
+  - Monthly Net Savings Trajectory trendline (Recharts Line Chart).
+  - Expense Category Distribution with percentage share and colored indicators (Recharts Pie Chart).
+- **Annual Key Performance Indicators**:
+  - Annual Total Income, Annual Total Outflow, Net Savings, Average Monthly Spending, and Top Expense Category.
+- **Transaction Records CSV Export**:
+  - Export transactions with date-range filtering (Start Date to End Date) and record type filtering (All / Expenses Only / Income Only).
+  - Securely exports only the authenticated user's records.
+- **Account Settings & Preferences**:
+  - Profile identity overview, password security status, Neon PostgreSQL connection health, and theme switching.
 
 ---
 

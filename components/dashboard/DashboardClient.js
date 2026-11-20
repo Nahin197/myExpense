@@ -14,6 +14,8 @@ import TransactionsView from "@/components/transactions/TransactionsView";
 import CategoriesView from "@/components/categories/CategoriesView";
 import BudgetsView from "@/components/budgets/BudgetsView";
 import SavingsView from "@/components/savings/SavingsView";
+import ReportsView from "@/components/reports/ReportsView";
+import SettingsView from "@/components/settings/SettingsView";
 import { CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
@@ -234,29 +236,9 @@ export default function DashboardClient() {
             <SavingsView onGoalChange={loadDashboardData} />
           )}
 
-          {activeTab !== "dashboard" &&
-            activeTab !== "transactions" &&
-            activeTab !== "categories" &&
-            activeTab !== "budgets" &&
-            activeTab !== "savings" && (
-              <div className="p-8 sm:p-12 text-center rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
-                <div className="inline-flex p-3 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="w-8 h-8" />
-                </div>
-                <h2 className="text-xl font-bold capitalize text-slate-800 dark:text-white">
-                  {activeTab} Module
-                </h2>
-                <p className="text-sm text-slate-500 max-w-md mx-auto">
-                  This module backend is configured and will be connected in Phase 6.
-                </p>
-                <button
-                  onClick={() => setActiveTab("dashboard")}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer"
-                >
-                  Return to Dashboard Overview
-                </button>
-              </div>
-            )}
+          {activeTab === "reports" && <ReportsView />}
+
+          {activeTab === "settings" && <SettingsView />}
         </main>
       </div>
 
