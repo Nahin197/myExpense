@@ -185,6 +185,20 @@ async function runTests() {
   assert(anaRes.status === 200, "Analytics trend & categories calculated with status 200");
   assert(Array.isArray(anaData.monthlyTrend), "Monthly trend array returned");
 
+  // 7.1 Test Unified Dashboard Overview
+  console.log("\n--- 7.1 Testing High-Speed Unified Dashboard Overview ---");
+  const overRes = await fetch(`${BASE_URL}/api/dashboard/overview?month=11&year=2026`, {
+    headers: { Cookie: sessionCookie },
+  });
+  const overData = await overRes.json();
+  assert(overRes.status === 200, "Dashboard overview returned status 200");
+  assert(Array.isArray(overData.categories), "Overview contains categories");
+  assert(Array.isArray(overData.transactions), "Overview contains transactions");
+  assert(overData.summary?.totalIncome >= 1500, "Overview contains summary math");
+  assert(Array.isArray(overData.analytics?.monthlyTrend), "Overview contains analytics monthly trend");
+  assert(Array.isArray(overData.budgets), "Overview contains budgets");
+  assert(Array.isArray(overData.savingsGoals), "Overview contains savings goals");
+
   // 8. Reports & CSV Export
   console.log("\n--- 8. Testing Reports & CSV Export ---");
   const repMonthRes = await fetch(`${BASE_URL}/api/reports/monthly?year=2026`, {

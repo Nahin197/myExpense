@@ -17,47 +17,40 @@ export async function GET(req) {
     const startOfMonth = new Date(year, month - 1, 1);
     const endOfMonth = new Date(year, month, 0, 23, 59, 59, 999);
 
-    // Compute all-time totals and current month totals concurrently
-    const [allTimeIncome, allTimeExpense, monthlyIncome, monthlyExpense, txCounts] =
-      await Promise.all([
-        prisma.transaction.aggregate({
-          where: { userId: user.id, type: "INCOME" },
-          _sum: { amount: true },
-        }),
-        prisma.transaction.aggregate({
-          where: { userId: user.id, type: "EXPENSE" },
-          _sum: { amount: true },
-        }),
-        prisma.transaction.aggregate({
-          where: {
-            userId: user.id,
-            type: "INCOME",
-            date: { gte: startOfMonth, lte: endOfMonth },
-          },
-          _sum: { amount: true },
-        }),
-        prisma.transaction.aggregate({
-          where: {
-            userId: user.id,
-            type: "EXPENSE",
-            date: { gte: startOfMonth, lte: endOfMonth },
-          },
-          _sum: { amount: true },
-        }),
-        prisma.transaction.count({
-          where: {
-            userId: user.id,
-            date: { gte: startOfMonth, lte: endOfMonth },
-          },
-        }),
-      ]);
+    // Compute all-time totals and current month totals concurrently in 2 grouped queries
+    const [allTimeSums, monthlySums] = await Promise.all([
+      prisma.transaction.groupBy({
+        by: ["type"],
+        where: { userId: user.id },
+        _sum: { amount: true },
+      }),
+      prisma.transaction.groupBy({
+        by: ["type"],
+        where: {
+          userId: user.id,
+          date: { gte: startOfMonth, lte: endOfMonth },
+        },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+    ]);
 
-    const totalIncome = Number(allTimeIncome._sum.amount || 0);
-    const totalExpense = Number(allTimeExpense._sum.amount || 0);
+    let totalIncome = 0;
+    let totalExpense = 0;
+    for (const item of allTimeSums) {
+      if (item.type === "INCOME") totalIncome = Number(item._sum.amount || 0);
+      if (item.type === "EXPENSE") totalExpense = Number(item._sum.amount || 0);
+    }
     const totalBalance = totalIncome - totalExpense;
 
-    const currentMonthIncome = Number(monthlyIncome._sum.amount || 0);
-    const currentMonthExpense = Number(monthlyExpense._sum.amount || 0);
+    let currentMonthIncome = 0;
+    let currentMonthExpense = 0;
+    let txCounts = 0;
+    for (const item of monthlySums) {
+      if (item.type === "INCOME") currentMonthIncome = Number(item._sum.amount || 0);
+      if (item.type === "EXPENSE") currentMonthExpense = Number(item._sum.amount || 0);
+      txCounts += item._count?._all || 0;
+    }
     const monthlySavings = currentMonthIncome - currentMonthExpense;
     const savingsRate =
       currentMonthIncome > 0
