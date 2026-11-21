@@ -23,6 +23,7 @@ export async function GET(req) {
         by: ["type"],
         where: { userId: user.id },
         _sum: { amount: true },
+        _count: { _all: true },
       }),
       prisma.transaction.groupBy({
         by: ["type"],
@@ -37,9 +38,11 @@ export async function GET(req) {
 
     let totalIncome = 0;
     let totalExpense = 0;
+    let totalCount = 0;
     for (const item of allTimeSums) {
       if (item.type === "INCOME") totalIncome = Number(item._sum.amount || 0);
       if (item.type === "EXPENSE") totalExpense = Number(item._sum.amount || 0);
+      totalCount += item._count?._all || 0;
     }
     const totalBalance = totalIncome - totalExpense;
 
@@ -68,6 +71,7 @@ export async function GET(req) {
         monthlySavings,
         savingsRate,
         transactionCount: txCounts,
+        totalTransactions: totalCount,
       },
     });
   } catch (error) {

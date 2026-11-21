@@ -51,11 +51,12 @@ export async function GET(req) {
         },
       }),
 
-      // 3. All-time sums by type (single query instead of multiple)
+      // 3. All-time sums and total count by type (single query instead of multiple)
       prisma.transaction.groupBy({
         by: ["type"],
         where: { userId: user.id },
         _sum: { amount: true },
+        _count: { _all: true },
       }),
 
       // 4. Monthly sums by type and count (single query)
@@ -132,9 +133,11 @@ export async function GET(req) {
     // In-Memory Summary Computation (0ms)
     let totalIncome = 0;
     let totalExpense = 0;
+    let totalCount = 0;
     for (const item of allTimeSums) {
       if (item.type === "INCOME") totalIncome = Number(item._sum.amount || 0);
       if (item.type === "EXPENSE") totalExpense = Number(item._sum.amount || 0);
+      totalCount += item._count?._all || 0;
     }
     const totalBalance = totalIncome - totalExpense;
 
@@ -161,6 +164,7 @@ export async function GET(req) {
       monthlySavings,
       savingsRate,
       transactionCount: txCount,
+      totalTransactions: totalCount,
     };
 
     // Category Breakdown with Percentage

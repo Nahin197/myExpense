@@ -133,6 +133,7 @@ export default function DashboardClient() {
         monthlySavings,
         savingsRate,
         transactionCount: prev.transactionCount + 1,
+        totalTransactions: (prev.totalTransactions ?? prev.transactionCount ?? 0) + 1,
       };
     });
 
@@ -198,6 +199,7 @@ export default function DashboardClient() {
         monthlySavings,
         savingsRate,
         transactionCount: Math.max(0, prev.transactionCount - 1),
+        totalTransactions: Math.max(0, (prev.totalTransactions ?? prev.transactionCount ?? 1) - 1),
       };
     });
 
@@ -266,6 +268,7 @@ export default function DashboardClient() {
           monthlySavings,
           savingsRate,
           transactionCount: Math.max(0, prev.transactionCount - 1),
+          totalTransactions: Math.max(0, (prev.totalTransactions ?? prev.transactionCount ?? 1) - 1),
         };
       });
     }
@@ -310,12 +313,13 @@ export default function DashboardClient() {
         </div>
       )}
 
-      {/* Responsive Sidebar */}
+      {/* Responsive Sidebar with real dynamic transaction count badge */}
       <Sidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
+        transactionCount={summary?.totalTransactions ?? summary?.transactionCount ?? transactions.length}
       />
 
       {/* Main Content Area */}

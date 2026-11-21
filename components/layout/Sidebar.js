@@ -27,7 +27,13 @@ const NAV_ITEMS = [
   { id: "settings", label: "Settings", icon: Settings, href: "#" },
 ];
 
-export default function Sidebar({ isOpen, onClose, activeTab = "dashboard", setActiveTab }) {
+export default function Sidebar({
+  isOpen,
+  onClose,
+  activeTab = "dashboard",
+  setActiveTab,
+  transactionCount = 0,
+}) {
   const { user, logout } = useAuth();
 
   const userInitials = user?.name
@@ -92,6 +98,12 @@ export default function Sidebar({ isOpen, onClose, activeTab = "dashboard", setA
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
+            const badgeValue =
+              item.id === "transactions"
+                ? transactionCount > 0
+                  ? transactionCount
+                  : null
+                : item.badge;
 
             return (
               <button
@@ -119,16 +131,16 @@ export default function Sidebar({ isOpen, onClose, activeTab = "dashboard", setA
                   <span>{item.label}</span>
                 </div>
 
-                {item.badge && (
+                {badgeValue !== null && badgeValue !== undefined && (
                   <span
                     className={cn(
-                      "text-[11px] font-semibold px-2 py-0.5 rounded-full",
+                      "text-[11px] font-bold px-2 py-0.5 rounded-full transition-all",
                       isActive
-                        ? "bg-emerald-200/60 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                        ? "bg-emerald-200/70 dark:bg-emerald-900/70 text-emerald-800 dark:text-emerald-200"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                     )}
                   >
-                    {item.badge}
+                    {badgeValue}
                   </span>
                 )}
               </button>
