@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <!-- Background Gradient: Brand Emerald to Teal -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#059669" />
+      <stop offset="50%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#14B8A6" />
+    </linearGradient>
+
+    <!-- Coin Gold Gradient -->
+    <linearGradient id="coinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+
+    <!-- Shadow for depth -->
+    <filter id="subtleShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-opacity="0.25" flood-color="#022c22" />
+    </filter>
+  </defs>
+
+  <!-- Modern Rounded Squircle Background -->
+  <rect width="64" height="64" rx="16" fill="url(#bgGrad)" />
+
+  <!-- Inner Subtle Glass Rim -->
+  <rect x="1" y="1" width="62" height="62" rx="15" stroke="white" stroke-opacity="0.25" stroke-width="1.5" />
+
+  <!-- SpendWise Financial Emblem -->
+  <g filter="url(#subtleShadow)">
+    <!-- Wallet Main Body -->
+    <rect x="14" y="18" width="36" height="28" rx="5" fill="white" fill-opacity="0.96" />
+
+    <!-- Wallet Front Card Pocket Accent -->
+    <path
+      d="M14 26C14 23.7909 15.7909 22 18 22H46C48.2091 22 50 23.7909 50 26V41C50 43.7614 47.7614 46 45 46H19C16.2386 46 14 43.7614 14 41V26Z"
+      fill="white"
+    />
+
+    <!-- Upward Growth Spark Line inside Wallet (representing Wealth & Savings) -->
+    <path
+      d="M19 36L25 30L29 33L36 25"
+      stroke="#10B981"
+      stroke-width="2.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M32 25H36V29"
+      stroke="#10B981"
+      stroke-width="2.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <!-- Wallet Clasp (Deep Emerald) -->
+    <path
+      d="M36 27H49C50.6569 27 52 28.3431 52 30V36C52 37.6569 50.6569 39 49 39H36C34.3431 39 33 37.6569 33 36V30C33 28.3431 34.3431 27 36 27Z"
+      fill="#047857"
+    />
+
+    <!-- Golden Coin Clasp Emblem -->
+    <circle cx="44.5" cy="33" r="3.5" fill="url(#coinGrad)" />
+    <circle cx="44.5" cy="33" r="1.8" fill="#F59E0B" fill-opacity="0.4" />
+  </g>
+</svg>

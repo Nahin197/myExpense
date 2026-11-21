@@ -7,6 +7,7 @@ export function Input({
   helperText,
   className = "",
   id,
+  rightElement,
   ...props
 }) {
   const generatedId = useId();
@@ -22,15 +23,23 @@ export function Input({
           {label}
         </label>
       )}
-      <input
-        id={inputId}
-        className={cn(
-          "w-full rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900/90 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all",
-          error && "border-rose-500 focus:ring-rose-500",
-          className
+      <div className="relative flex items-center">
+        <input
+          id={inputId}
+          className={cn(
+            "w-full rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900/90 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all",
+            rightElement && "pr-10",
+            error && "border-rose-500 focus:ring-rose-500",
+            className
+          )}
+          {...props}
+        />
+        {rightElement && (
+          <div className="absolute right-3 flex items-center text-slate-400">
+            {rightElement}
+          </div>
         )}
-        {...props}
-      />
+      </div>
       {error ? (
         <p className="mt-1 text-xs text-rose-500 font-medium">{error}</p>
       ) : helperText ? (
