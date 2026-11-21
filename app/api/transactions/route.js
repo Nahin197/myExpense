@@ -130,21 +130,6 @@ export async function POST(req) {
       );
     }
 
-    // Verify category exists and matches type or user
-    const category = await prisma.category.findFirst({
-      where: {
-        id: categoryId,
-        OR: [{ userId: user.id }, { userId: null }],
-      },
-    });
-
-    if (!category) {
-      return NextResponse.json(
-        { error: "The selected category does not exist or is invalid." },
-        { status: 400 }
-      );
-    }
-
     const txDate = date ? new Date(date) : new Date();
     if (isNaN(txDate.getTime())) {
       return NextResponse.json(

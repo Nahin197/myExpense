@@ -41,7 +41,7 @@ export default function AddSavingsGoalModal({
     setError("");
   }, [goalToEdit, isOpen]);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     setError("");
 
@@ -67,35 +67,40 @@ export default function AddSavingsGoalModal({
       return;
     }
 
-    setLoading(true);
-    try {
-      const url = goalToEdit ? `/api/savings-goals/${goalToEdit.id}` : "/api/savings-goals";
-      const method = goalToEdit ? "PUT" : "POST";
+    const isEdit = Boolean(goalToEdit);
+    const optimisticGoal = {
+      id: goalToEdit ? goalToEdit.id : "temp-" + Date.now(),
+      title: title.trim(),
+      targetAmount: numTarget,
+      currentAmount: numCurrent,
+      remainingAmount: Math.max(0, numTarget - numCurrent),
+      progress: numTarget > 0 ? Math.min(100, Math.round((numCurrent / numTarget) * 100)) : 0,
+      isCompleted: numCurrent >= numTarget,
+      deadline,
+      description: description.trim() || undefined,
+    };
 
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: title.trim(),
-          targetAmount: numTarget,
-          currentAmount: numCurrent,
-          deadline,
-          description: description.trim() || undefined,
-        }),
-      });
+    // 1. Instant 0ms Optimistic Update: close modal & update UI immediately
+    onGoalSaved(optimisticGoal, isEdit);
+    onClose();
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to save savings goal.");
-      }
+    // 2. Fire database persistence in background
+    const url = goalToEdit ? `/api/savings-goals/${goalToEdit.id}` : "/api/savings-goals";
+    const method = goalToEdit ? "PUT" : "POST";
 
-      onGoalSaved(data.goal, Boolean(goalToEdit));
-      onClose();
-    } catch (err) {
-      setError(err.message || "Failed to save savings goal.");
-    } finally {
-      setLoading(false);
-    }
+    fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: optimisticGoal.title,
+        targetAmount: numTarget,
+        currentAmount: numCurrent,
+        deadline,
+        description: optimisticGoal.description,
+      }),
+    }).catch((err) => {
+      console.error("Background goal save error:", err);
+    });
   };
 
   return (

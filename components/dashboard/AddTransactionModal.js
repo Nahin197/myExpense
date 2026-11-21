@@ -66,44 +66,63 @@ export default function AddTransactionModal({
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     if (!validate()) return;
 
-    setLoading(true);
-    try {
-      const res = await fetch("/api/transactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: title.trim(),
-          amount: parseFloat(amount),
-          type,
-          categoryId,
-          date,
-          paymentMethod,
-          note: note.trim() || undefined,
-        }),
+    const matchedCat = categories.find((c) => c.id === categoryId);
+    const parsedAmount = parseFloat(amount);
+    const optimisticTx = {
+      id: "temp-" + Date.now(),
+      title: title.trim(),
+      amount: parsedAmount,
+      type,
+      categoryId,
+      categoryName: matchedCat?.name || "Other",
+      categoryColor: matchedCat?.color || "#94A3B8",
+      categoryIcon: matchedCat?.icon || "Folder",
+      category: matchedCat,
+      date: date || new Date().toISOString(),
+      paymentMethod,
+      note: note.trim() || undefined,
+    };
+
+    // 1. Instant 0ms Optimistic Update: close modal & display transaction immediately
+    onAddTransaction(optimisticTx);
+    onClose();
+
+    // Reset fields
+    setTitle("");
+    setAmount("");
+    setNote("");
+    setErrors({});
+
+    // 2. Fire database persistence in background
+    fetch("/api/transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: optimisticTx.title,
+        amount: parsedAmount,
+        type,
+        categoryId,
+        date: optimisticTx.date,
+        paymentMethod,
+        note: optimisticTx.note,
+      }),
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to persist transaction to database.");
+        return res.json();
+      })
+      .then((data) => {
+        if (data?.transaction && onAddTransactionSuccess) {
+          onAddTransactionSuccess(data.transaction, optimisticTx.id);
+        }
+      })
+      .catch((err) => {
+        console.error("Background transaction save error:", err);
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to create transaction.");
-      }
-
-      onAddTransaction(data.transaction);
-      onClose();
-
-      // Reset fields
-      setTitle("");
-      setAmount("");
-      setNote("");
-      setErrors({});
-    } catch (err) {
-      setErrors({ form: err.message || "Failed to create transaction." });
-    } finally {
-      setLoading(false);
-    }
   };
 
   return (

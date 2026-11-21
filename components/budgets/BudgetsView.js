@@ -67,30 +67,37 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
     setIsModalOpen(true);
   };
 
-  const handleBudgetSaved = () => {
-    fetchBudgets();
+  const handleBudgetSaved = (savedBudget, isEdit) => {
+    if (isEdit) {
+      setBudgets((prev) => prev.map((b) => (b.id === savedBudget.id ? savedBudget : b)));
+    } else {
+      setBudgets((prev) => [
+        savedBudget,
+        ...prev.filter((b) => b.categoryId !== savedBudget.categoryId),
+      ]);
+    }
     if (onBudgetChange) onBudgetChange();
     setSuccessMessage("Budget saved successfully!");
     setTimeout(() => setSuccessMessage(""), 4000);
+    setTimeout(fetchBudgets, 1500);
   };
 
   const handleDelete = async (id, categoryName) => {
     if (!confirm(`Are you sure you want to remove the budget for ${categoryName}?`)) return;
 
+    // Instant optimistic removal from UI (0ms)
+    setBudgets((prev) => prev.filter((b) => b.id !== id));
+    if (onBudgetChange) onBudgetChange();
+    setSuccessMessage(`Removed budget for ${categoryName}.`);
+    setTimeout(() => setSuccessMessage(""), 4000);
+
     try {
       const res = await fetch(`/api/budgets/${id}`, { method: "DELETE" });
-      if (res.ok) {
-        setBudgets((prev) => prev.filter((b) => b.id !== id));
-        if (onBudgetChange) onBudgetChange();
-        setSuccessMessage(`Removed budget for ${categoryName}.`);
-        setTimeout(() => setSuccessMessage(""), 4000);
-      } else {
-        const data = await res.json();
-        setErrorMessage(data.error || "Failed to delete budget.");
-        setTimeout(() => setErrorMessage(""), 5000);
+      if (!res.ok) {
+        fetchBudgets();
       }
     } catch (err) {
-      setErrorMessage("Failed to delete budget.");
+      fetchBudgets();
     }
   };
 

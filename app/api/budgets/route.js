@@ -115,23 +115,7 @@ export async function POST(req) {
       return NextResponse.json({ error: "Month must be between 1 and 12." }, { status: 400 });
     }
 
-    // Check if category is valid
-    const category = await prisma.category.findFirst({
-      where: {
-        id: categoryId,
-        type: "EXPENSE",
-        OR: [{ userId: user.id }, { userId: null }],
-      },
-    });
-
-    if (!category) {
-      return NextResponse.json(
-        { error: "Selected category must be a valid expense category." },
-        { status: 400 }
-      );
-    }
-
-    // Upsert budget for category + month + year
+    // Upsert budget directly for category + month + year
     const budget = await prisma.budget.upsert({
       where: {
         userId_categoryId_month_year: {

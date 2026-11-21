@@ -57,7 +57,7 @@ export default function AddCategoryModal({
     setError("");
   }, [categoryToEdit, isOpen]);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     setError("");
 
@@ -66,36 +66,38 @@ export default function AddCategoryModal({
       return;
     }
 
-    setLoading(true);
-    try {
-      const url = categoryToEdit
-        ? `/api/categories/${categoryToEdit.id}`
-        : "/api/categories";
-      const method = categoryToEdit ? "PUT" : "POST";
+    const isEdit = Boolean(categoryToEdit);
+    const optimisticCat = {
+      id: categoryToEdit ? categoryToEdit.id : "temp-" + Date.now(),
+      name: name.trim(),
+      type,
+      color,
+      icon,
+      isCustom: true,
+    };
 
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          type,
-          color,
-          icon,
-        }),
-      });
+    // 1. Instant 0ms Optimistic Update: close modal & update UI immediately
+    onCategorySaved(optimisticCat, isEdit);
+    onClose();
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to save category.");
-      }
+    // 2. Fire database persistence in background
+    const url = categoryToEdit
+      ? `/api/categories/${categoryToEdit.id}`
+      : "/api/categories";
+    const method = categoryToEdit ? "PUT" : "POST";
 
-      onCategorySaved(data.category, Boolean(categoryToEdit));
-      onClose();
-    } catch (err) {
-      setError(err.message || "Failed to save category.");
-    } finally {
-      setLoading(false);
-    }
+    fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: optimisticCat.name,
+        type,
+        color,
+        icon,
+      }),
+    }).catch((err) => {
+      console.error("Background category save error:", err);
+    });
   };
 
   return (

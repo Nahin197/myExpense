@@ -24,7 +24,7 @@ export default function DepositSavingsModal({
   const added = parseFloat(depositAmount || 0);
   const projectedTotal = isNaN(added) ? current : current + added;
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     setError("");
 
@@ -33,29 +33,29 @@ export default function DepositSavingsModal({
       return;
     }
 
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/savings-goals/${goal.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          currentAmount: projectedTotal,
-        }),
-      });
+    const updatedGoal = {
+      ...goal,
+      currentAmount: projectedTotal,
+      remainingAmount: Math.max(0, target - projectedTotal),
+      progress: target > 0 ? Math.min(100, Math.round((projectedTotal / target) * 100)) : 0,
+      isCompleted: projectedTotal >= target,
+    };
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to update savings goal.");
-      }
+    // 1. Instant 0ms Optimistic Update: update progress bar & close modal immediately
+    onDepositSuccess(updatedGoal);
+    setDepositAmount("");
+    onClose();
 
-      onDepositSuccess(data.goal);
-      setDepositAmount("");
-      onClose();
-    } catch (err) {
-      setError(err.message || "Failed to process deposit.");
-    } finally {
-      setLoading(false);
-    }
+    // 2. Fire database persistence in background
+    fetch(`/api/savings-goals/${goal.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        currentAmount: projectedTotal,
+      }),
+    }).catch((err) => {
+      console.error("Background deposit save error:", err);
+    });
   };
 
   return (

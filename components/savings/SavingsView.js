@@ -67,7 +67,11 @@ export default function SavingsView({ initialGoals = [], onGoalChange }) {
   };
 
   const handleGoalSaved = (savedGoal, isEdit) => {
-    fetchGoals();
+    if (isEdit) {
+      setGoals((prev) => prev.map((g) => (g.id === savedGoal.id ? savedGoal : g)));
+    } else {
+      setGoals((prev) => [savedGoal, ...prev]);
+    }
     if (onGoalChange) onGoalChange();
     setSuccessMessage(
       isEdit
@@ -75,31 +79,39 @@ export default function SavingsView({ initialGoals = [], onGoalChange }) {
         : `Created new savings goal "${savedGoal.title}"!`
     );
     setTimeout(() => setSuccessMessage(""), 4000);
+    setTimeout(fetchGoals, 1500);
   };
 
   const handleDepositSuccess = (updatedGoal) => {
-    fetchGoals();
+    setGoals((prev) => prev.map((g) => (g.id === updatedGoal.id ? updatedGoal : g)));
     if (onGoalChange) onGoalChange();
     setSuccessMessage(`Added contribution to "${updatedGoal.title}"!`);
     setTimeout(() => setSuccessMessage(""), 4000);
+    setTimeout(fetchGoals, 1500);
   };
 
   const handleDelete = async (id, title) => {
     if (!confirm(`Are you sure you want to delete goal "${title}"?`)) return;
 
+    // Instant optimistic removal from UI (0ms)
+    setGoals((prev) => prev.filter((g) => g.id !== id));
+    if (onGoalChange) onGoalChange();
+    setSuccessMessage(`Deleted goal "${title}".`);
+    setTimeout(() => setSuccessMessage(""), 4000);
+
     try {
       const res = await fetch(`/api/savings-goals/${id}`, { method: "DELETE" });
-      if (res.ok) {
-        setGoals((prev) => prev.filter((g) => g.id !== id));
-        if (onGoalChange) onGoalChange();
-        setSuccessMessage(`Deleted goal "${title}".`);
-        setTimeout(() => setSuccessMessage(""), 4000);
-      } else {
+      if (!res.ok) {
         const data = await res.json();
         setErrorMessage(data.error || "Failed to delete goal.");
         setTimeout(() => setErrorMessage(""), 5000);
+        fetchGoals();
       }
     } catch (err) {
+      setErrorMessage("Failed to delete goal.");
+      fetchGoals();
+    }
+  };
       setErrorMessage("Failed to delete goal.");
     }
   };

@@ -45,7 +45,7 @@ export default function AddBudgetModal({
     setError("");
   }, [budgetToEdit, isOpen, selectedMonth, categories]);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     setError("");
 
@@ -60,34 +60,51 @@ export default function AddBudgetModal({
       return;
     }
 
-    setLoading(true);
-    try {
-      const url = budgetToEdit ? `/api/budgets/${budgetToEdit.id}` : "/api/budgets";
-      const method = budgetToEdit ? "PUT" : "POST";
+    const selectedCategory = categories.find((c) => c.id === categoryId);
+    const isEdit = Boolean(budgetToEdit);
+    const currentSpent = budgetToEdit ? Number(budgetToEdit.spent || 0) : 0;
+    const remaining = numAmount - currentSpent;
+    const percentage = numAmount > 0 ? Number(((currentSpent / numAmount) * 100).toFixed(1)) : 0;
 
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          categoryId,
-          amount: numAmount,
-          month,
-          year,
-        }),
-      });
+    let status = "normal";
+    if (percentage >= 100) status = "exceeded";
+    else if (percentage >= 80) status = "warning";
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to save budget.");
-      }
+    const optimisticBudget = {
+      id: budgetToEdit ? budgetToEdit.id : "temp-" + Date.now(),
+      categoryId,
+      categoryName: selectedCategory?.name || "Category",
+      categoryIcon: selectedCategory?.icon || "Folder",
+      categoryColor: selectedCategory?.color || "#3B82F6",
+      amount: numAmount,
+      spent: currentSpent,
+      remaining,
+      percentage,
+      status,
+      month,
+      year,
+    };
 
-      onBudgetSaved(data.budget, Boolean(budgetToEdit));
-      onClose();
-    } catch (err) {
-      setError(err.message || "Failed to save budget.");
-    } finally {
-      setLoading(false);
-    }
+    // 1. Instant 0ms Optimistic Update: close modal & update UI immediately
+    onBudgetSaved(optimisticBudget, isEdit);
+    onClose();
+
+    // 2. Fire database persistence in background
+    const url = budgetToEdit ? `/api/budgets/${budgetToEdit.id}` : "/api/budgets";
+    const method = budgetToEdit ? "PUT" : "POST";
+
+    fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        categoryId,
+        amount: numAmount,
+        month,
+        year,
+      }),
+    }).catch((err) => {
+      console.error("Background budget save error:", err);
+    });
   };
 
   const months = [

@@ -102,22 +102,113 @@ export default function DashboardClient() {
     }
   }, [user, selectedMonth, loadDashboardData]);
 
-  // When a transaction is created via modal
+  // Instant Optimistic Transaction addition (0ms UI update)
   const handleAddTransactionSuccess = (newTx) => {
+    // 1. Immediately update recent transactions list
+    setTransactions((prev) => [newTx, ...prev.filter((t) => t.id !== newTx.id)]);
+
+    // 2. Immediately recalculate summary metrics in memory
+    setSummary((prev) => {
+      if (!prev) return prev;
+      const amt = Number(newTx.amount || 0);
+      const isExpense = newTx.type === "EXPENSE";
+      const totalIncome = prev.totalIncome + (isExpense ? 0 : amt);
+      const totalExpense = prev.totalExpense + (isExpense ? amt : 0);
+      const monthlyIncome = prev.monthlyIncome + (isExpense ? 0 : amt);
+      const monthlyExpense = prev.monthlyExpense + (isExpense ? amt : 0);
+      const totalBalance = totalIncome - totalExpense;
+      const monthlySavings = monthlyIncome - monthlyExpense;
+      const savingsRate =
+        monthlyIncome > 0
+          ? Number(((monthlySavings / monthlyIncome) * 100).toFixed(1))
+          : 0;
+
+      return {
+        ...prev,
+        totalBalance,
+        totalIncome,
+        totalExpense,
+        monthlyIncome,
+        monthlyExpense,
+        monthlySavings,
+        savingsRate,
+        transactionCount: prev.transactionCount + 1,
+      };
+    });
+
+    // 3. Immediately update matching budget progress in memory
+    if (newTx.type === "EXPENSE") {
+      setBudgets((prev) =>
+        prev.map((b) => {
+          if (b.categoryId === newTx.categoryId) {
+            const newSpent = Number(b.spent) + Number(newTx.amount);
+            const remaining = Number(b.amount) - newSpent;
+            const percentage = b.amount > 0 ? (newSpent / b.amount) * 100 : 0;
+            let status = "normal";
+            if (percentage >= 100) status = "exceeded";
+            else if (percentage >= 80) status = "warning";
+            return {
+              ...b,
+              spent: newSpent,
+              remaining,
+              percentage: Number(percentage.toFixed(1)),
+              status,
+            };
+          }
+          return b;
+        })
+      );
+    }
+
     showToast(`Added "${newTx.title}" successfully!`);
-    loadDashboardData();
+    // Re-sync with database in background
+    setTimeout(() => {
+      loadDashboardData();
+    }, 1500);
   };
 
-  // Delete transaction from recent transactions list
+  // Instant Optimistic Transaction deletion (0ms UI update)
   const handleDeleteTransaction = async (id) => {
     if (!confirm("Are you sure you want to delete this transaction?")) return;
 
+    const targetTx = transactions.find((t) => t.id === id);
+    // Remove immediately from UI
+    setTransactions((prev) => prev.filter((t) => t.id !== id));
+
+    if (targetTx) {
+      setSummary((prev) => {
+        if (!prev) return prev;
+        const amt = Number(targetTx.amount || 0);
+        const isExpense = targetTx.type === "EXPENSE";
+        const totalIncome = prev.totalIncome - (isExpense ? 0 : amt);
+        const totalExpense = prev.totalExpense - (isExpense ? amt : 0);
+        const monthlyIncome = prev.monthlyIncome - (isExpense ? 0 : amt);
+        const monthlyExpense = prev.monthlyExpense - (isExpense ? amt : 0);
+        const totalBalance = totalIncome - totalExpense;
+        const monthlySavings = monthlyIncome - monthlyExpense;
+        const savingsRate =
+          monthlyIncome > 0
+            ? Number(((monthlySavings / monthlyIncome) * 100).toFixed(1))
+            : 0;
+
+        return {
+          ...prev,
+          totalBalance,
+          totalIncome,
+          totalExpense,
+          monthlyIncome,
+          monthlyExpense,
+          monthlySavings,
+          savingsRate,
+          transactionCount: Math.max(0, prev.transactionCount - 1),
+        };
+      });
+    }
+
+    showToast("Transaction removed.");
+
     try {
-      const res = await fetch(`/api/transactions/${id}`, { method: "DELETE" });
-      if (res.ok) {
-        showToast("Transaction removed.");
-        loadDashboardData();
-      }
+      await fetch(`/api/transactions/${id}`, { method: "DELETE" });
     } catch (err) {
       console.error("Delete transaction failed:", err);
     }
