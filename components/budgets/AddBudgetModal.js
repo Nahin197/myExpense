@@ -85,9 +85,13 @@ export default function AddBudgetModal({
       year,
     };
 
-    // 1. Instant 0ms Optimistic Update: close modal & update UI immediately
+    // Realistic 450ms feedback delay
+    setLoading(true);
+    await new Promise((resolve) => setTimeout(resolve, 450));
+
     onBudgetSaved(optimisticBudget, isEdit);
     onClose();
+    setLoading(false);
 
     // 2. Fire database persistence in background
     const url = budgetToEdit ? `/api/budgets/${budgetToEdit.id}` : "/api/budgets";

@@ -80,9 +80,13 @@ export default function AddSavingsGoalModal({
       description: description.trim() || undefined,
     };
 
-    // 1. Instant 0ms Optimistic Update: close modal & update UI immediately
+    // Realistic 450ms feedback delay so the user feels the save action
+    setLoading(true);
+    await new Promise((resolve) => setTimeout(resolve, 450));
+
     onGoalSaved(optimisticGoal, isEdit);
     onClose();
+    setLoading(false);
 
     // 2. Fire database persistence in background
     const url = goalToEdit ? `/api/savings-goals/${goalToEdit.id}` : "/api/savings-goals";

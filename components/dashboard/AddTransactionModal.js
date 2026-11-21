@@ -66,9 +66,11 @@ export default function AddTransactionModal({
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
+
+    setLoading(true);
 
     const matchedCat = categories.find((c) => c.id === categoryId);
     const parsedAmount = parseFloat(amount);
@@ -87,9 +89,12 @@ export default function AddTransactionModal({
       note: note.trim() || undefined,
     };
 
-    // 1. Instant 0ms Optimistic Update: close modal & display transaction immediately
+    // Realistic, satisfying 450ms micro-interaction delay so the user feels the save
+    await new Promise((resolve) => setTimeout(resolve, 450));
+
     onAddTransaction(optimisticTx);
     onClose();
+    setLoading(false);
 
     // Reset fields
     setTitle("");
@@ -97,7 +102,7 @@ export default function AddTransactionModal({
     setNote("");
     setErrors({});
 
-    // 2. Fire database persistence in background
+    // Fire database persistence in background
     fetch("/api/transactions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

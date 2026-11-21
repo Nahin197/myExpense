@@ -76,9 +76,13 @@ export default function AddCategoryModal({
       isCustom: true,
     };
 
-    // 1. Instant 0ms Optimistic Update: close modal & update UI immediately
+    // Realistic 450ms feedback delay
+    setLoading(true);
+    await new Promise((resolve) => setTimeout(resolve, 450));
+
     onCategorySaved(optimisticCat, isEdit);
     onClose();
+    setLoading(false);
 
     // 2. Fire database persistence in background
     const url = categoryToEdit

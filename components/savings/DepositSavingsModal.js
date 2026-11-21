@@ -24,7 +24,7 @@ export default function DepositSavingsModal({
   const added = parseFloat(depositAmount || 0);
   const projectedTotal = isNaN(added) ? current : current + added;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
@@ -41,12 +41,16 @@ export default function DepositSavingsModal({
       isCompleted: projectedTotal >= target,
     };
 
-    // 1. Instant 0ms Optimistic Update: update progress bar & close modal immediately
+    // Realistic 450ms feedback delay
+    setLoading(true);
+    await new Promise((resolve) => setTimeout(resolve, 450));
+
     onDepositSuccess(updatedGoal);
     setDepositAmount("");
     onClose();
+    setLoading(false);
 
-    // 2. Fire database persistence in background
+    // Fire database persistence in background
     fetch(`/api/savings-goals/${goal.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
