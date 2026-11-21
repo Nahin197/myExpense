@@ -19,7 +19,7 @@ import { useAuth } from "@/context/AuthContext";
 
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "#", active: true },
-  { id: "transactions", label: "Transactions", icon: ArrowLeftRight, href: "#", badge: "10" },
+  { id: "transactions", label: "Transactions", icon: ArrowLeftRight, href: "#" },
   { id: "categories", label: "Categories", icon: Tags, href: "#" },
   { id: "budgets", label: "Budgets", icon: WalletCards, href: "#" },
   { id: "savings", label: "Savings Goals", icon: Target, href: "#" },
