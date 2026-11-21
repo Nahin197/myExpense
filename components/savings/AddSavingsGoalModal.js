@@ -10,6 +10,7 @@ export default function AddSavingsGoalModal({
   isOpen,
   onClose,
   onGoalSaved,
+  onGoalError,
   goalToEdit = null,
 }) {
   const [title, setTitle] = useState("");
@@ -102,9 +103,20 @@ export default function AddSavingsGoalModal({
         deadline,
         description: optimisticGoal.description,
       }),
-    }).catch((err) => {
-      console.error("Background goal save error:", err);
-    });
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || "Failed to save goal to database.");
+        }
+        return res.json();
+      })
+      .catch((err) => {
+        console.error("Background goal save error:", err);
+        if (onGoalError) {
+          onGoalError(optimisticGoal, isEdit, err.message);
+        }
+      });
   };
 
   return (

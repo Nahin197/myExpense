@@ -16,7 +16,7 @@ import BudgetsView from "@/components/budgets/BudgetsView";
 import SavingsView from "@/components/savings/SavingsView";
 import ReportsView from "@/components/reports/ReportsView";
 import SettingsView from "@/components/settings/SettingsView";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, AlertCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 export default function DashboardClient() {
@@ -34,13 +34,13 @@ export default function DashboardClient() {
   const [budgets, setBudgets] = useState([]);
   const [savingsGoals, setSavingsGoals] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
-  const [toastMessage, setToastMessage] = useState(null);
+  const [toast, setToast] = useState(null); // { message: string, type: "success" | "error" }
 
-  const showToast = (message) => {
-    setToastMessage(message);
+  const showToast = (message, type = "success") => {
+    setToast({ message, type });
     setTimeout(() => {
-      setToastMessage(null);
-    }, 3500);
+      setToast(null);
+    }, type === "error" ? 6000 : 3500);
   };
 
   // Instant UI hydration from sessionStorage cache to eliminate 4-second initial blank wait
@@ -167,6 +167,71 @@ export default function DashboardClient() {
     }, 1500);
   };
 
+  // Rollback on database failure
+  const handleTransactionError = (optimisticTx, errorMessage) => {
+    // 1. Remove failed transaction from list
+    setTransactions((prev) => prev.filter((t) => t.id !== optimisticTx.id));
+
+    // 2. Roll back summary calculations in memory
+    setSummary((prev) => {
+      if (!prev) return prev;
+      const amt = Number(optimisticTx.amount || 0);
+      const isExpense = optimisticTx.type === "EXPENSE";
+      const totalIncome = prev.totalIncome - (isExpense ? 0 : amt);
+      const totalExpense = prev.totalExpense - (isExpense ? amt : 0);
+      const monthlyIncome = prev.monthlyIncome - (isExpense ? 0 : amt);
+      const monthlyExpense = prev.monthlyExpense - (isExpense ? amt : 0);
+      const totalBalance = totalIncome - totalExpense;
+      const monthlySavings = monthlyIncome - monthlyExpense;
+      const savingsRate =
+        monthlyIncome > 0
+          ? Number(((monthlySavings / monthlyIncome) * 100).toFixed(1))
+          : 0;
+
+      return {
+        ...prev,
+        totalBalance,
+        totalIncome,
+        totalExpense,
+        monthlyIncome,
+        monthlyExpense,
+        monthlySavings,
+        savingsRate,
+        transactionCount: Math.max(0, prev.transactionCount - 1),
+      };
+    });
+
+    // 3. Roll back budget if expense
+    if (optimisticTx.type === "EXPENSE") {
+      setBudgets((prev) =>
+        prev.map((b) => {
+          if (b.categoryId === optimisticTx.categoryId) {
+            const newSpent = Math.max(0, Number(b.spent) - Number(optimisticTx.amount));
+            const remaining = Number(b.amount) - newSpent;
+            const percentage = b.amount > 0 ? (newSpent / b.amount) * 100 : 0;
+            let status = "normal";
+            if (percentage >= 100) status = "exceeded";
+            else if (percentage >= 80) status = "warning";
+            return {
+              ...b,
+              spent: newSpent,
+              remaining,
+              percentage: Number(percentage.toFixed(1)),
+              status,
+            };
+          }
+          return b;
+        })
+      );
+    }
+
+    // 4. Notify user with prominent red error toast
+    showToast(
+      `⚠️ Database error: Could not save "${optimisticTx.title}". Changes were safely rolled back.`,
+      "error"
+    );
+  };
+
   // Instant Optimistic Transaction deletion (0ms UI update)
   const handleDeleteTransaction = async (id) => {
     if (!confirm("Are you sure you want to delete this transaction?")) return;
@@ -228,10 +293,20 @@ export default function DashboardClient() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 flex flex-col">
       {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-2xl text-xs font-semibold animate-in slide-in-from-bottom-5 duration-300">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 dark:text-emerald-600" />
-          <span>{toastMessage}</span>
+      {toast && (
+        <div
+          className={`fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl text-xs font-semibold animate-in slide-in-from-bottom-5 duration-300 border ${
+            toast.type === "error"
+              ? "bg-rose-950/95 text-rose-200 border-rose-500/60 shadow-rose-950/60"
+              : "bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-700 dark:border-slate-200"
+          }`}
+        >
+          {toast.type === "error" ? (
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0" />
+          )}
+          <span>{toast.message}</span>
         </div>
       )}
 
@@ -339,6 +414,7 @@ export default function DashboardClient() {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onAddTransaction={handleAddTransactionSuccess}
+        onAddTransactionError={handleTransactionError}
         categories={categories}
       />
     </div>

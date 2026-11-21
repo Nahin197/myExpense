@@ -10,6 +10,7 @@ export default function AddBudgetModal({
   isOpen,
   onClose,
   onBudgetSaved,
+  onBudgetError,
   budgetToEdit = null,
   categories = [],
   selectedMonth = "2026-11",
@@ -106,9 +107,20 @@ export default function AddBudgetModal({
         month,
         year,
       }),
-    }).catch((err) => {
-      console.error("Background budget save error:", err);
-    });
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || "Failed to save budget to database.");
+        }
+        return res.json();
+      })
+      .catch((err) => {
+        console.error("Background budget save error:", err);
+        if (onBudgetError) {
+          onBudgetError(optimisticBudget, err.message);
+        }
+      });
   };
 
   const months = [

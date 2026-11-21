@@ -11,6 +11,8 @@ export default function AddTransactionModal({
   isOpen,
   onClose,
   onAddTransaction,
+  onAddTransactionSuccess,
+  onAddTransactionError,
   categories: propCategories = [],
 }) {
   const [title, setTitle] = useState("");
@@ -116,8 +118,11 @@ export default function AddTransactionModal({
         note: optimisticTx.note,
       }),
     })
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed to persist transaction to database.");
+      .then(async (res) => {
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || "Failed to persist transaction to database.");
+        }
         return res.json();
       })
       .then((data) => {
@@ -127,6 +132,9 @@ export default function AddTransactionModal({
       })
       .catch((err) => {
         console.error("Background transaction save error:", err);
+        if (onAddTransactionError) {
+          onAddTransactionError(optimisticTx, err.message);
+        }
       });
   };
 

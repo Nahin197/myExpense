@@ -90,6 +90,22 @@ export default function SavingsView({ initialGoals = [], onGoalChange }) {
     setTimeout(fetchGoals, 1500);
   };
 
+  const handleGoalError = (optimisticGoal, isEdit, errorMsg) => {
+    if (!isEdit) {
+      setGoals((prev) => prev.filter((g) => g.id !== optimisticGoal.id));
+    }
+    setErrorMessage(`⚠️ Database error: ${errorMsg}. Goal changes were safely rolled back.`);
+    setTimeout(() => setErrorMessage(""), 6000);
+    fetchGoals();
+  };
+
+  const handleDepositError = (originalGoal, errorMsg) => {
+    setGoals((prev) => prev.map((g) => (g.id === originalGoal.id ? originalGoal : g)));
+    setErrorMessage(`⚠️ Database error: ${errorMsg}. Contribution was safely rolled back.`);
+    setTimeout(() => setErrorMessage(""), 6000);
+    fetchGoals();
+  };
+
   const handleDelete = async (id, title) => {
     if (!confirm(`Are you sure you want to delete goal "${title}"?`)) return;
 
@@ -340,6 +356,7 @@ export default function SavingsView({ initialGoals = [], onGoalChange }) {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onGoalSaved={handleGoalSaved}
+        onGoalError={handleGoalError}
         goalToEdit={goalToEdit}
       />
 
@@ -349,6 +366,7 @@ export default function SavingsView({ initialGoals = [], onGoalChange }) {
         onClose={() => setIsDepositModalOpen(false)}
         goal={goalToDeposit}
         onDepositSuccess={handleDepositSuccess}
+        onDepositError={handleDepositError}
       />
     </div>
   );

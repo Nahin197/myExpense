@@ -12,6 +12,7 @@ export default function DepositSavingsModal({
   onClose,
   goal,
   onDepositSuccess,
+  onDepositError,
 }) {
   const [depositAmount, setDepositAmount] = useState("");
   const [error, setError] = useState("");
@@ -57,9 +58,20 @@ export default function DepositSavingsModal({
       body: JSON.stringify({
         currentAmount: projectedTotal,
       }),
-    }).catch((err) => {
-      console.error("Background deposit save error:", err);
-    });
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || "Failed to record deposit in database.");
+        }
+        return res.json();
+      })
+      .catch((err) => {
+        console.error("Background deposit save error:", err);
+        if (onDepositError) {
+          onDepositError(goal, err.message);
+        }
+      });
   };
 
   return (

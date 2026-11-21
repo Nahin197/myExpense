@@ -82,6 +82,13 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
     setTimeout(fetchBudgets, 1500);
   };
 
+  const handleBudgetError = (optimisticBudget, errorMsg) => {
+    setBudgets((prev) => prev.filter((b) => b.id !== optimisticBudget.id));
+    setErrorMessage(`⚠️ Database error: ${errorMsg}. Budget was safely rolled back.`);
+    setTimeout(() => setErrorMessage(""), 6000);
+    fetchBudgets();
+  };
+
   const handleDelete = async (id, categoryName) => {
     if (!confirm(`Are you sure you want to remove the budget for ${categoryName}?`)) return;
 
@@ -368,6 +375,7 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onBudgetSaved={handleBudgetSaved}
+        onBudgetError={handleBudgetError}
         budgetToEdit={budgetToEdit}
         categories={categories}
         selectedMonth={selectedMonth}
