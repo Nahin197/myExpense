@@ -7,7 +7,7 @@ import Badge from "@/components/ui/Badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import AddCategoryModal from "./AddCategoryModal";
 
-export default function CategoriesView({ initialCategories = [], onCategoryChange }) {
+export default function CategoriesView({ initialCategories = [], onCategoryChange, showToast }) {
   const [categories, setCategories] = useState(initialCategories);
   const [loading, setLoading] = useState(initialCategories.length === 0);
   const [filterType, setFilterType] = useState("ALL"); // ALL, EXPENSE, INCOME, CUSTOM
@@ -52,13 +52,22 @@ export default function CategoriesView({ initialCategories = [], onCategoryChang
       setCategories((prev) =>
         prev.map((c) => (c.id === savedCat.id ? savedCat : c))
       );
-      setSuccessMessage(`Updated category "${savedCat.name}" successfully!`);
+      if (showToast) {
+        showToast(`Updated category "${savedCat.name}" successfully!`, "success");
+      } else {
+        setSuccessMessage(`Updated category "${savedCat.name}" successfully!`);
+        setTimeout(() => setSuccessMessage(""), 4000);
+      }
     } else {
       setCategories((prev) => [...prev, savedCat]);
-      setSuccessMessage(`Added custom category "${savedCat.name}"!`);
+      if (showToast) {
+        showToast(`Added custom category "${savedCat.name}"!`, "success");
+      } else {
+        setSuccessMessage(`Added custom category "${savedCat.name}"!`);
+        setTimeout(() => setSuccessMessage(""), 4000);
+      }
     }
     if (onCategoryChange) onCategoryChange();
-    setTimeout(() => setSuccessMessage(""), 4000);
   };
 
   const handleDelete = async (id, name) => {
@@ -78,12 +87,21 @@ export default function CategoriesView({ initialCategories = [], onCategoryChang
       }
 
       setCategories((prev) => prev.filter((c) => c.id !== id));
-      setSuccessMessage(`Category "${name}" removed.`);
+      if (showToast) {
+        showToast(`Deleted category "${name}"`, "delete");
+      } else {
+        setSuccessMessage(`Category "${name}" removed.`);
+        setTimeout(() => setSuccessMessage(""), 4000);
+      }
       if (onCategoryChange) onCategoryChange();
-      setTimeout(() => setSuccessMessage(""), 4000);
     } catch (err) {
-      setErrorMessage(err.message || "Failed to delete category.");
-      setTimeout(() => setErrorMessage(""), 6000);
+      const msg = err.message || "Failed to delete category.";
+      if (showToast) {
+        showToast(msg, "error");
+      } else {
+        setErrorMessage(msg);
+        setTimeout(() => setErrorMessage(""), 6000);
+      }
     }
   };
 

@@ -19,7 +19,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { formatCurrency } from "@/lib/utils";
 import AddBudgetModal from "./AddBudgetModal";
 
-export default function BudgetsView({ categories = [], initialBudgets = [], onBudgetChange }) {
+export default function BudgetsView({ categories = [], initialBudgets = [], onBudgetChange, showToast }) {
   const [selectedMonth, setSelectedMonth] = useState("2026-11");
   const [budgets, setBudgets] = useState(initialBudgets);
   const [loading, setLoading] = useState(initialBudgets.length === 0);
@@ -77,15 +77,24 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
       ]);
     }
     if (onBudgetChange) onBudgetChange();
-    setSuccessMessage("Budget saved successfully!");
-    setTimeout(() => setSuccessMessage(""), 4000);
+    const catName = categories.find((c) => c.id === savedBudget.categoryId)?.name || "Category";
+    if (showToast) {
+      showToast(isEdit ? `Updated budget for ${catName}!` : `Created budget for ${catName}!`, "success");
+    } else {
+      setSuccessMessage("Budget saved successfully!");
+      setTimeout(() => setSuccessMessage(""), 4000);
+    }
     setTimeout(fetchBudgets, 1500);
   };
 
   const handleBudgetError = (optimisticBudget, errorMsg) => {
     setBudgets((prev) => prev.filter((b) => b.id !== optimisticBudget.id));
-    setErrorMessage(`⚠️ Database error: ${errorMsg}. Budget was safely rolled back.`);
-    setTimeout(() => setErrorMessage(""), 6000);
+    if (showToast) {
+      showToast(`⚠️ Database error: ${errorMsg}. Budget was safely rolled back.`, "error");
+    } else {
+      setErrorMessage(`⚠️ Database error: ${errorMsg}. Budget was safely rolled back.`);
+      setTimeout(() => setErrorMessage(""), 6000);
+    }
     fetchBudgets();
   };
 
@@ -95,15 +104,21 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
     // Instant optimistic removal from UI (0ms)
     setBudgets((prev) => prev.filter((b) => b.id !== id));
     if (onBudgetChange) onBudgetChange();
-    setSuccessMessage(`Removed budget for ${categoryName}.`);
-    setTimeout(() => setSuccessMessage(""), 4000);
+    if (showToast) {
+      showToast(`Removed budget for ${categoryName}`, "delete");
+    } else {
+      setSuccessMessage(`Removed budget for ${categoryName}.`);
+      setTimeout(() => setSuccessMessage(""), 4000);
+    }
 
     try {
       const res = await fetch(`/api/budgets/${id}`, { method: "DELETE" });
       if (!res.ok) {
+        if (showToast) showToast(`Failed to remove budget for ${categoryName}. Reverting...`, "error");
         fetchBudgets();
       }
     } catch (err) {
+      if (showToast) showToast(`Network error removing budget for ${categoryName}.`, "error");
       fetchBudgets();
     }
   };

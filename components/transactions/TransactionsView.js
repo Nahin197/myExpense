@@ -43,7 +43,13 @@ const PaymentIcon = ({ method }) => {
   }
 };
 
-export default function TransactionsView({ onOpenAddModal, categories = [], initialTransactions = [] }) {
+export default function TransactionsView({
+  onOpenAddModal,
+  categories = [],
+  initialTransactions = [],
+  showToast,
+  onTransactionChange,
+}) {
   const [transactions, setTransactions] = useState(initialTransactions);
   const [loading, setLoading] = useState(initialTransactions.length === 0);
   const [search, setSearch] = useState("");
@@ -138,30 +144,52 @@ export default function TransactionsView({ onOpenAddModal, categories = [], init
     setTransactions((prev) =>
       prev.map((t) => (t.id === updatedTx.id ? updatedTx : t))
     );
-    setSuccessMessage(`Updated "${updatedTx.title}" successfully!`);
-    setTimeout(() => setSuccessMessage(""), 4000);
+    if (showToast) {
+      showToast(`Updated "${updatedTx.title}" successfully!`, "success");
+    } else {
+      setSuccessMessage(`Updated "${updatedTx.title}" successfully!`);
+      setTimeout(() => setSuccessMessage(""), 4000);
+    }
+    if (onTransactionChange) onTransactionChange();
   };
 
   const handleDelete = async (id, title) => {
     if (!confirm(`Are you sure you want to delete "${title}"?`)) return;
+
+    // Instant optimistic update (0ms delay)
+    setTransactions((prev) => prev.filter((t) => t.id !== id));
+    setPagination((prev) => ({ ...prev, total: Math.max(0, prev.total - 1) }));
+    if (showToast) {
+      showToast(`Deleted transaction "${title}"`, "delete");
+    } else {
+      setSuccessMessage(`Deleted "${title}".`);
+      setTimeout(() => setSuccessMessage(""), 4000);
+    }
+    if (onTransactionChange) onTransactionChange();
 
     try {
       const res = await fetch(`/api/transactions/${id}`, {
         method: "DELETE",
       });
 
-      if (res.ok) {
-        setTransactions((prev) => prev.filter((t) => t.id !== id));
-        setPagination((prev) => ({ ...prev, total: Math.max(0, prev.total - 1) }));
-        setSuccessMessage(`Deleted "${title}".`);
-        setTimeout(() => setSuccessMessage(""), 4000);
-      } else {
+      if (!res.ok) {
         const data = await res.json();
-        setErrorMessage(data.error || "Failed to delete transaction.");
-        setTimeout(() => setErrorMessage(""), 5000);
+        const errMsg = data.error || "Failed to delete transaction.";
+        if (showToast) {
+          showToast(`Database error: ${errMsg}. Reverting...`, "error");
+        } else {
+          setErrorMessage(errMsg);
+          setTimeout(() => setErrorMessage(""), 5000);
+        }
+        fetchTransactions();
       }
     } catch (err) {
-      setErrorMessage("Failed to delete transaction.");
+      if (showToast) {
+        showToast("Network error deleting transaction. Reverting...", "error");
+      } else {
+        setErrorMessage("Failed to delete transaction.");
+      }
+      fetchTransactions();
     }
   };
 

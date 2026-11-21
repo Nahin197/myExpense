@@ -20,7 +20,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import AddSavingsGoalModal from "./AddSavingsGoalModal";
 import DepositSavingsModal from "./DepositSavingsModal";
 
-export default function SavingsView({ initialGoals = [], onGoalChange }) {
+export default function SavingsView({ initialGoals = [], onGoalChange, showToast }) {
   const [goals, setGoals] = useState(initialGoals);
   const [loading, setLoading] = useState(initialGoals.length === 0);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -73,20 +73,28 @@ export default function SavingsView({ initialGoals = [], onGoalChange }) {
       setGoals((prev) => [savedGoal, ...prev]);
     }
     if (onGoalChange) onGoalChange();
-    setSuccessMessage(
-      isEdit
-        ? `Updated savings goal "${savedGoal.title}"!`
-        : `Created new savings goal "${savedGoal.title}"!`
-    );
-    setTimeout(() => setSuccessMessage(""), 4000);
+    const msg = isEdit
+      ? `Updated savings goal "${savedGoal.title}"!`
+      : `Created new savings goal "${savedGoal.title}"!`;
+    if (showToast) {
+      showToast(msg, "success");
+    } else {
+      setSuccessMessage(msg);
+      setTimeout(() => setSuccessMessage(""), 4000);
+    }
     setTimeout(fetchGoals, 1500);
   };
 
   const handleDepositSuccess = (updatedGoal) => {
     setGoals((prev) => prev.map((g) => (g.id === updatedGoal.id ? updatedGoal : g)));
     if (onGoalChange) onGoalChange();
-    setSuccessMessage(`Added contribution to "${updatedGoal.title}"!`);
-    setTimeout(() => setSuccessMessage(""), 4000);
+    const msg = `Added contribution to "${updatedGoal.title}"!`;
+    if (showToast) {
+      showToast(msg, "success");
+    } else {
+      setSuccessMessage(msg);
+      setTimeout(() => setSuccessMessage(""), 4000);
+    }
     setTimeout(fetchGoals, 1500);
   };
 
@@ -94,15 +102,25 @@ export default function SavingsView({ initialGoals = [], onGoalChange }) {
     if (!isEdit) {
       setGoals((prev) => prev.filter((g) => g.id !== optimisticGoal.id));
     }
-    setErrorMessage(`⚠️ Database error: ${errorMsg}. Goal changes were safely rolled back.`);
-    setTimeout(() => setErrorMessage(""), 6000);
+    const msg = `⚠️ Database error: ${errorMsg}. Goal changes were safely rolled back.`;
+    if (showToast) {
+      showToast(msg, "error");
+    } else {
+      setErrorMessage(msg);
+      setTimeout(() => setErrorMessage(""), 6000);
+    }
     fetchGoals();
   };
 
   const handleDepositError = (originalGoal, errorMsg) => {
     setGoals((prev) => prev.map((g) => (g.id === originalGoal.id ? originalGoal : g)));
-    setErrorMessage(`⚠️ Database error: ${errorMsg}. Contribution was safely rolled back.`);
-    setTimeout(() => setErrorMessage(""), 6000);
+    const msg = `⚠️ Database error: ${errorMsg}. Contribution was safely rolled back.`;
+    if (showToast) {
+      showToast(msg, "error");
+    } else {
+      setErrorMessage(msg);
+      setTimeout(() => setErrorMessage(""), 6000);
+    }
     fetchGoals();
   };
 
@@ -112,19 +130,32 @@ export default function SavingsView({ initialGoals = [], onGoalChange }) {
     // Instant optimistic removal from UI (0ms)
     setGoals((prev) => prev.filter((g) => g.id !== id));
     if (onGoalChange) onGoalChange();
-    setSuccessMessage(`Deleted goal "${title}".`);
-    setTimeout(() => setSuccessMessage(""), 4000);
+    if (showToast) {
+      showToast(`Deleted savings goal "${title}"`, "delete");
+    } else {
+      setSuccessMessage(`Deleted goal "${title}".`);
+      setTimeout(() => setSuccessMessage(""), 4000);
+    }
 
     try {
       const res = await fetch(`/api/savings-goals/${id}`, { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json();
-        setErrorMessage(data.error || "Failed to delete goal.");
-        setTimeout(() => setErrorMessage(""), 5000);
+        const err = data.error || "Failed to delete goal.";
+        if (showToast) {
+          showToast(`Database error: ${err}. Reverting...`, "error");
+        } else {
+          setErrorMessage(err);
+          setTimeout(() => setErrorMessage(""), 5000);
+        }
         fetchGoals();
       }
     } catch (err) {
-      setErrorMessage("Failed to delete goal.");
+      if (showToast) {
+        showToast("Network error deleting goal. Reverting...", "error");
+      } else {
+        setErrorMessage("Failed to delete goal.");
+      }
       fetchGoals();
     }
   };

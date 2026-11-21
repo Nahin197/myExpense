@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import SummaryCards from "@/components/dashboard/SummaryCards";
@@ -16,7 +16,7 @@ import BudgetsView from "@/components/budgets/BudgetsView";
 import SavingsView from "@/components/savings/SavingsView";
 import ReportsView from "@/components/reports/ReportsView";
 import SettingsView from "@/components/settings/SettingsView";
-import { CheckCircle2, AlertCircle } from "lucide-react";
+import { CheckCircle2, AlertCircle, Trash2, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 export default function DashboardClient() {
@@ -34,14 +34,19 @@ export default function DashboardClient() {
   const [budgets, setBudgets] = useState([]);
   const [savingsGoals, setSavingsGoals] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
-  const [toast, setToast] = useState(null); // { message: string, type: "success" | "error" }
+  const [toast, setToast] = useState(null); // { message: string, type: "success" | "error" | "delete", title?: string }
+  const toastTimeoutRef = useRef(null);
 
-  const showToast = (message, type = "success") => {
-    setToast({ message, type });
-    setTimeout(() => {
+  const showToast = useCallback((message, type = "success", title = null) => {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
+    setToast({ message, type, title });
+    const duration = type === "error" ? 6000 : type === "delete" ? 4000 : 3500;
+    toastTimeoutRef.current = setTimeout(() => {
       setToast(null);
-    }, type === "error" ? 6000 : 3500);
-  };
+    }, duration);
+  }, []);
 
   // Instant UI hydration from sessionStorage cache to eliminate 4-second initial blank wait
   useEffect(() => {
@@ -273,12 +278,18 @@ export default function DashboardClient() {
       });
     }
 
-    showToast("Transaction removed.");
+    showToast(`Deleted transaction "${targetTx?.title || "Item"}"`, "delete");
 
     try {
-      await fetch(`/api/transactions/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/transactions/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        showToast("Database error: Could not delete transaction. Reverting...", "error");
+        loadDashboardData();
+      }
     } catch (err) {
       console.error("Delete transaction failed:", err);
+      showToast("Network error deleting transaction.", "error");
+      loadDashboardData();
     }
   };
 
@@ -295,21 +306,56 @@ export default function DashboardClient() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 flex flex-col">
-      {/* Toast Notification */}
+      {/* Floating Toast Notification */}
       {toast && (
         <div
-          className={`fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl text-xs font-semibold animate-in slide-in-from-bottom-5 duration-300 border ${
-            toast.type === "error"
-              ? "bg-rose-950/95 text-rose-200 border-rose-500/60 shadow-rose-950/60"
-              : "bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-700 dark:border-slate-200"
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-6 right-4 sm:right-6 left-4 sm:left-auto max-w-md z-50 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl shadow-2xl text-xs backdrop-blur-md transition-all duration-300 border animate-in slide-in-from-bottom-5 fade-in ${
+            toast.type === "delete"
+              ? "bg-slate-900/95 dark:bg-slate-900/95 text-slate-100 border-rose-500/40 shadow-rose-950/40"
+              : toast.type === "error"
+              ? "bg-rose-950/95 text-rose-100 border-rose-500/60 shadow-rose-950/60"
+              : "bg-slate-900/95 dark:bg-slate-900/95 text-slate-100 border-emerald-500/40 shadow-emerald-950/40"
           }`}
         >
-          {toast.type === "error" ? (
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-          ) : (
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0" />
-          )}
-          <span>{toast.message}</span>
+          <div className="flex items-center gap-3 min-w-0">
+            {toast.type === "delete" ? (
+              <div className="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0 border border-rose-500/30">
+                <Trash2 className="w-4 h-4" />
+              </div>
+            ) : toast.type === "error" ? (
+              <div className="w-8 h-8 rounded-xl bg-rose-500/25 text-rose-400 flex items-center justify-center shrink-0 border border-rose-500/40">
+                <AlertCircle className="w-4 h-4" />
+              </div>
+            ) : (
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+            )}
+            <div className="flex flex-col min-w-0">
+              <span
+                className={`text-[10px] font-bold uppercase tracking-wider ${
+                  toast.type === "delete"
+                    ? "text-rose-400"
+                    : toast.type === "error"
+                    ? "text-rose-400"
+                    : "text-emerald-400"
+                }`}
+              >
+                {toast.title || (toast.type === "delete" ? "Item Deleted" : toast.type === "error" ? "Alert" : "Success")}
+              </span>
+              <span className="text-xs font-medium text-slate-200 truncate">{toast.message}</span>
+            </div>
+          </div>
+
+          <button
+            onClick={() => setToast(null)}
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors ml-2 cursor-pointer shrink-0"
+            aria-label="Dismiss notification"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
@@ -382,6 +428,8 @@ export default function DashboardClient() {
               onOpenAddModal={() => setIsAddModalOpen(true)}
               categories={categories}
               initialTransactions={transactions}
+              showToast={showToast}
+              onTransactionChange={loadDashboardData}
             />
           )}
 
@@ -389,6 +437,7 @@ export default function DashboardClient() {
             <CategoriesView
               initialCategories={categories}
               onCategoryChange={loadDashboardData}
+              showToast={showToast}
             />
           )}
 
@@ -397,6 +446,7 @@ export default function DashboardClient() {
               categories={categories}
               initialBudgets={budgets}
               onBudgetChange={loadDashboardData}
+              showToast={showToast}
             />
           )}
 
@@ -404,6 +454,7 @@ export default function DashboardClient() {
             <SavingsView
               initialGoals={savingsGoals}
               onGoalChange={loadDashboardData}
+              showToast={showToast}
             />
           )}
 
