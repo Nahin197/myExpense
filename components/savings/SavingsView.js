@@ -112,9 +112,6 @@ export default function SavingsView({ initialGoals = [], onGoalChange }) {
       fetchGoals();
     }
   };
-      setErrorMessage("Failed to delete goal.");
-    }
-  };
 
   // Metrics
   const totalTarget = goals.reduce((sum, g) => sum + Number(g.targetAmount || 0), 0);
