@@ -57,7 +57,7 @@ export default function AddCategoryModal({
     setError("");
   }, [categoryToEdit, isOpen]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 

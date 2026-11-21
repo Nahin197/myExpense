@@ -41,7 +41,7 @@ export default function AddSavingsGoalModal({
     setError("");
   }, [goalToEdit, isOpen]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 

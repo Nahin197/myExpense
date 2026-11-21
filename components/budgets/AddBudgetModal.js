@@ -45,7 +45,7 @@ export default function AddBudgetModal({
     setError("");
   }, [budgetToEdit, isOpen, selectedMonth, categories]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
