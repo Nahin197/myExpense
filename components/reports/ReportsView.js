@@ -64,23 +64,50 @@ export default function ReportsView() {
   const [exportType, setExportType] = useState("");
   const [isExporting, setIsExporting] = useState(false);
 
+  // Instant SWR hydration from sessionStorage cache
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem(`spendwise_report_${selectedYear}`);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed.monthlyData) setMonthlyData(parsed.monthlyData);
+        if (parsed.categoryData) setCategoryData(parsed.categoryData);
+        setLoading(false);
+      }
+    } catch {}
+  }, [selectedYear]);
+
   const fetchReports = async () => {
-    setLoading(true);
+    if (monthlyData.length === 0) {
+      setLoading(true);
+    }
     try {
       const [monthRes, catRes] = await Promise.all([
         fetch(`/api/reports/monthly?year=${selectedYear}`),
         fetch(`/api/reports/category?type=EXPENSE`),
       ]);
 
+      let mDataResult = [];
+      let cDataResult = { categories: [], grandTotal: 0 };
+
       if (monthRes.ok) {
         const mData = await monthRes.json();
-        setMonthlyData(mData.monthlyData || []);
+        mDataResult = mData.monthlyData || [];
+        setMonthlyData(mDataResult);
       }
 
       if (catRes.ok) {
         const cData = await catRes.json();
-        setCategoryData(cData || { categories: [], grandTotal: 0 });
+        cDataResult = cData || { categories: [], grandTotal: 0 };
+        setCategoryData(cDataResult);
       }
+
+      try {
+        sessionStorage.setItem(
+          `spendwise_report_${selectedYear}`,
+          JSON.stringify({ monthlyData: mDataResult, categoryData: cDataResult })
+        );
+      } catch {}
     } catch (err) {
       console.error("Failed to fetch reports:", err);
     } finally {

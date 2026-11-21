@@ -17,39 +17,51 @@ export async function GET(req) {
       "July", "August", "September", "October", "November", "December"
     ];
 
-    const monthlyData = [];
+    const yearStart = new Date(year, 0, 1);
+    const yearEnd = new Date(year, 11, 31, 23, 59, 59, 999);
 
-    for (let m = 0; m < 12; m++) {
-      const start = new Date(year, m, 1);
-      const end = new Date(year, m + 1, 0, 23, 59, 59, 999);
+    // Single indexed query for the entire year instead of 36 sequential database roundtrips
+    const transactions = await prisma.transaction.findMany({
+      where: {
+        userId: user.id,
+        date: { gte: yearStart, lte: yearEnd },
+      },
+      select: {
+        amount: true,
+        type: true,
+        date: true,
+      },
+    });
 
-      const [inc, exp, count] = await Promise.all([
-        prisma.transaction.aggregate({
-          where: { userId: user.id, type: "INCOME", date: { gte: start, lte: end } },
-          _sum: { amount: true },
-        }),
-        prisma.transaction.aggregate({
-          where: { userId: user.id, type: "EXPENSE", date: { gte: start, lte: end } },
-          _sum: { amount: true },
-        }),
-        prisma.transaction.count({
-          where: { userId: user.id, date: { gte: start, lte: end } },
-        }),
-      ]);
+    // In-memory bucketing into 12 months (sub-millisecond execution)
+    const monthlyData = monthNames.map((monthName, m) => {
+      const mStart = new Date(year, m, 1).getTime();
+      const mEnd = new Date(year, m + 1, 0, 23, 59, 59, 999).getTime();
 
-      const income = Number(inc._sum.amount || 0);
-      const expense = Number(exp._sum.amount || 0);
+      let income = 0;
+      let expense = 0;
+      let count = 0;
 
-      monthlyData.push({
+      for (const tx of transactions) {
+        const txTime = new Date(tx.date).getTime();
+        if (txTime >= mStart && txTime <= mEnd) {
+          count++;
+          const amt = Number(tx.amount || 0);
+          if (tx.type === "INCOME") income += amt;
+          else if (tx.type === "EXPENSE") expense += amt;
+        }
+      }
+
+      return {
         month: m + 1,
-        monthName: monthNames[m],
+        monthName,
         year,
         income,
         expense,
         savings: income - expense,
         transactionCount: count,
-      });
-    }
+      };
+    });
 
     return NextResponse.json({ year, monthlyData });
   } catch (error) {

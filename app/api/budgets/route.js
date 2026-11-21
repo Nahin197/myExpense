@@ -14,38 +14,38 @@ export async function GET(req) {
     const month = parseInt(searchParams.get("month") || (now.getMonth() + 1).toString(), 10);
     const year = parseInt(searchParams.get("year") || now.getFullYear().toString(), 10);
 
-    // Fetch user's budgets for this period
-    const budgets = await prisma.budget.findMany({
-      where: {
-        userId: user.id,
-        month,
-        year,
-      },
-      include: {
-        category: {
-          select: { id: true, name: true, icon: true, color: true },
-        },
-      },
-    });
-
-    // Calculate actual expenses for each budgeted category in this month/year
     const startOfMonth = new Date(year, month - 1, 1);
     const endOfMonth = new Date(year, month, 0, 23, 59, 59, 999);
 
-    const categoryExpenses = await prisma.transaction.groupBy({
-      by: ["categoryId"],
-      where: {
-        userId: user.id,
-        type: "EXPENSE",
-        date: {
-          gte: startOfMonth,
-          lte: endOfMonth,
+    // Fetch user's budgets and actual expenses concurrently
+    const [budgets, categoryExpenses] = await Promise.all([
+      prisma.budget.findMany({
+        where: {
+          userId: user.id,
+          month,
+          year,
         },
-      },
-      _sum: {
-        amount: true,
-      },
-    });
+        include: {
+          category: {
+            select: { id: true, name: true, icon: true, color: true },
+          },
+        },
+      }),
+      prisma.transaction.groupBy({
+        by: ["categoryId"],
+        where: {
+          userId: user.id,
+          type: "EXPENSE",
+          date: {
+            gte: startOfMonth,
+            lte: endOfMonth,
+          },
+        },
+        _sum: {
+          amount: true,
+        },
+      }),
+    ]);
 
     const expenseMap = {};
     categoryExpenses.forEach((item) => {

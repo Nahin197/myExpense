@@ -211,22 +211,30 @@ export default function DashboardClient() {
             <TransactionsView
               onOpenAddModal={() => setIsAddModalOpen(true)}
               categories={categories}
+              initialTransactions={transactions}
             />
           )}
 
           {activeTab === "categories" && (
-            <CategoriesView onCategoryChange={loadDashboardData} />
+            <CategoriesView
+              initialCategories={categories}
+              onCategoryChange={loadDashboardData}
+            />
           )}
 
           {activeTab === "budgets" && (
             <BudgetsView
               categories={categories}
+              initialBudgets={budgets}
               onBudgetChange={loadDashboardData}
             />
           )}
 
           {activeTab === "savings" && (
-            <SavingsView onGoalChange={loadDashboardData} />
+            <SavingsView
+              initialGoals={savingsGoals}
+              onGoalChange={loadDashboardData}
+            />
           )}
 
           {activeTab === "reports" && <ReportsView />}

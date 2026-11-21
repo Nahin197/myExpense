@@ -19,10 +19,10 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { formatCurrency } from "@/lib/utils";
 import AddBudgetModal from "./AddBudgetModal";
 
-export default function BudgetsView({ categories = [], onBudgetChange }) {
+export default function BudgetsView({ categories = [], initialBudgets = [], onBudgetChange }) {
   const [selectedMonth, setSelectedMonth] = useState("2026-11");
-  const [budgets, setBudgets] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [budgets, setBudgets] = useState(initialBudgets);
+  const [loading, setLoading] = useState(initialBudgets.length === 0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [budgetToEdit, setBudgetToEdit] = useState(null);
   const [successMessage, setSuccessMessage] = useState("");
@@ -36,7 +36,9 @@ export default function BudgetsView({ categories = [], onBudgetChange }) {
   ];
 
   const fetchBudgets = async () => {
-    setLoading(true);
+    if (budgets.length === 0) {
+      setLoading(true);
+    }
     try {
       const [year, month] = selectedMonth.split("-");
       const res = await fetch(`/api/budgets?month=${month}&year=${year}`);

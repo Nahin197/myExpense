@@ -43,9 +43,9 @@ const PaymentIcon = ({ method }) => {
   }
 };
 
-export default function TransactionsView({ onOpenAddModal, categories = [] }) {
-  const [transactions, setTransactions] = useState([]);
-  const [loading, setLoading] = useState(true);
+export default function TransactionsView({ onOpenAddModal, categories = [], initialTransactions = [] }) {
+  const [transactions, setTransactions] = useState(initialTransactions);
+  const [loading, setLoading] = useState(initialTransactions.length === 0);
   const [search, setSearch] = useState("");
   const [type, setType] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -63,8 +63,26 @@ export default function TransactionsView({ onOpenAddModal, categories = [] }) {
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
+  // Instant hydration from cache
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem("spendwise_tx_cache");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed.transactions) setTransactions(parsed.transactions);
+        if (parsed.pagination) setPagination(parsed.pagination);
+        setLoading(false);
+      } else if (initialTransactions && initialTransactions.length > 0) {
+        setTransactions(initialTransactions);
+        setLoading(false);
+      }
+    } catch {}
+  }, []);
+
   const fetchTransactions = async () => {
-    setLoading(true);
+    if (transactions.length === 0) {
+      setLoading(true);
+    }
     try {
       const params = new URLSearchParams({
         page: page.toString(),
@@ -85,6 +103,11 @@ export default function TransactionsView({ onOpenAddModal, categories = [] }) {
         const data = await res.json();
         setTransactions(data.transactions || []);
         setPagination(data.pagination || { total: 0, totalPages: 1 });
+        if (page === 1 && !search && !type && !categoryId && !paymentMethod && !startDate && !endDate) {
+          try {
+            sessionStorage.setItem("spendwise_tx_cache", JSON.stringify({ transactions: data.transactions, pagination: data.pagination }));
+          } catch {}
+        }
       }
     } catch (err) {
       console.error("Failed to load transactions:", err);

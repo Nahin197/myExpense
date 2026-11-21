@@ -7,9 +7,9 @@ import Badge from "@/components/ui/Badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import AddCategoryModal from "./AddCategoryModal";
 
-export default function CategoriesView({ onCategoryChange }) {
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
+export default function CategoriesView({ initialCategories = [], onCategoryChange }) {
+  const [categories, setCategories] = useState(initialCategories);
+  const [loading, setLoading] = useState(initialCategories.length === 0);
   const [filterType, setFilterType] = useState("ALL"); // ALL, EXPENSE, INCOME, CUSTOM
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [categoryToEdit, setCategoryToEdit] = useState(null);
@@ -17,7 +17,9 @@ export default function CategoriesView({ onCategoryChange }) {
   const [successMessage, setSuccessMessage] = useState("");
 
   const fetchCategories = async () => {
-    setLoading(true);
+    if (categories.length === 0) {
+      setLoading(true);
+    }
     try {
       const res = await fetch("/api/categories");
       if (res.ok) {

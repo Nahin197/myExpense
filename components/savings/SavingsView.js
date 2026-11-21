@@ -20,9 +20,9 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import AddSavingsGoalModal from "./AddSavingsGoalModal";
 import DepositSavingsModal from "./DepositSavingsModal";
 
-export default function SavingsView({ onGoalChange }) {
-  const [goals, setGoals] = useState([]);
-  const [loading, setLoading] = useState(true);
+export default function SavingsView({ initialGoals = [], onGoalChange }) {
+  const [goals, setGoals] = useState(initialGoals);
+  const [loading, setLoading] = useState(initialGoals.length === 0);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [goalToEdit, setGoalToEdit] = useState(null);
   const [goalToDeposit, setGoalToDeposit] = useState(null);
@@ -31,7 +31,9 @@ export default function SavingsView({ onGoalChange }) {
   const [errorMessage, setErrorMessage] = useState("");
 
   const fetchGoals = async () => {
-    setLoading(true);
+    if (goals.length === 0) {
+      setLoading(true);
+    }
     try {
       const res = await fetch("/api/savings-goals");
       if (res.ok) {
