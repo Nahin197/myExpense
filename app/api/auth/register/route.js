@@ -66,8 +66,8 @@ export async function POST(req) {
       },
     });
 
-    // Create session token and set HTTP-only cookie
-    const token = await createSessionToken({ sub: user.id, email: user.email });
+    // Create session token and set HTTP-only cookie with user identity in payload
+    const token = await createSessionToken({ sub: user.id, email: user.email, name: user.name });
     const cookieStore = await cookies();
     cookieStore.set(COOKIE_NAME, token, {
       httpOnly: true,

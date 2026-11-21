@@ -34,8 +34,8 @@ export async function POST(req) {
       );
     }
 
-    // Set secure session cookie
-    const token = await createSessionToken({ sub: user.id, email: user.email });
+    // Set secure session cookie with user identity in payload
+    const token = await createSessionToken({ sub: user.id, email: user.email, name: user.name });
     const cookieStore = await cookies();
     cookieStore.set(COOKIE_NAME, token, {
       httpOnly: true,
