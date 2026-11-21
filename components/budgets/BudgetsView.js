@@ -18,6 +18,7 @@ import Badge from "@/components/ui/Badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { formatCurrency } from "@/lib/utils";
 import AddBudgetModal from "./AddBudgetModal";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 
 export default function BudgetsView({ categories = [], initialBudgets = [], onBudgetChange, showToast }) {
   const [selectedMonth, setSelectedMonth] = useState("2026-11");
@@ -25,6 +26,7 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
   const [loading, setLoading] = useState(initialBudgets.length === 0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [budgetToEdit, setBudgetToEdit] = useState(null);
+  const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, id: null, categoryName: "" });
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -98,8 +100,14 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
     fetchBudgets();
   };
 
-  const handleDelete = async (id, categoryName) => {
-    if (!confirm(`Are you sure you want to remove the budget for ${categoryName}?`)) return;
+  const requestDelete = (id, categoryName) => {
+    setDeleteConfirm({ isOpen: true, id, categoryName });
+  };
+
+  const handleConfirmDelete = async () => {
+    const { id, categoryName } = deleteConfirm;
+    if (!id) return;
+    setDeleteConfirm({ isOpen: false, id: null, categoryName: "" });
 
     // Instant optimistic removal from UI (0ms)
     setBudgets((prev) => prev.filter((b) => b.id !== id));
@@ -372,7 +380,7 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
                     <Edit2 className="w-3.5 h-3.5" />
                   </button>
                   <button
-                    onClick={() => handleDelete(b.id, b.categoryName)}
+                    onClick={() => requestDelete(b.id, b.categoryName)}
                     className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer"
                     title="Delete budget"
                   >
@@ -394,6 +402,17 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
         budgetToEdit={budgetToEdit}
         categories={categories}
         selectedMonth={selectedMonth}
+      />
+
+      {/* Custom Confirmation Alert Dialog */}
+      <ConfirmDialog
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, id: null, categoryName: "" })}
+        onConfirm={handleConfirmDelete}
+        title="Remove Budget"
+        description={`Are you sure you want to remove the budget limit for ${deleteConfirm.categoryName}?`}
+        confirmText="Remove"
+        variant="danger"
       />
     </div>
   );

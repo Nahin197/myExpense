@@ -17,6 +17,7 @@ import SavingsView from "@/components/savings/SavingsView";
 import ReportsView from "@/components/reports/ReportsView";
 import SettingsView from "@/components/settings/SettingsView";
 import { CheckCircle2, AlertCircle, Trash2, X } from "lucide-react";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useAuth } from "@/context/AuthContext";
 
 export default function DashboardClient() {
@@ -35,6 +36,7 @@ export default function DashboardClient() {
   const [savingsGoals, setSavingsGoals] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
   const [toast, setToast] = useState(null); // { message: string, type: "success" | "error" | "delete", title?: string }
+  const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, id: null, title: "" });
   const toastTimeoutRef = useRef(null);
 
   const showToast = useCallback((message, type = "success", title = null) => {
@@ -239,9 +241,21 @@ export default function DashboardClient() {
     );
   };
 
-  // Instant Optimistic Transaction deletion (0ms UI update)
-  const handleDeleteTransaction = async (id) => {
-    if (!confirm("Are you sure you want to delete this transaction?")) return;
+  // Request delete (opens custom Confirm Alert Dialog)
+  const requestDeleteTransaction = (id) => {
+    const targetTx = transactions.find((t) => t.id === id);
+    setDeleteConfirm({
+      isOpen: true,
+      id,
+      title: targetTx?.title || "this transaction",
+    });
+  };
+
+  // Instant Optimistic Transaction deletion upon confirmation (0ms UI update)
+  const handleConfirmDeleteTransaction = async () => {
+    const id = deleteConfirm.id;
+    if (!id) return;
+    setDeleteConfirm({ isOpen: false, id: null, title: "" });
 
     const targetTx = transactions.find((t) => t.id === id);
     // Remove immediately from UI
@@ -412,7 +426,7 @@ export default function DashboardClient() {
                 <div className="lg:col-span-7">
                   <RecentTransactions
                     transactions={transactions}
-                    onDeleteTransaction={handleDeleteTransaction}
+                    onDeleteTransaction={requestDeleteTransaction}
                   />
                 </div>
                 <div className="lg:col-span-5 space-y-6">
@@ -471,6 +485,17 @@ export default function DashboardClient() {
         onAddTransaction={handleAddTransactionSuccess}
         onAddTransactionError={handleTransactionError}
         categories={categories}
+      />
+
+      {/* Custom Confirmation Alert Dialog for Deletion */}
+      <ConfirmDialog
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, id: null, title: "" })}
+        onConfirm={handleConfirmDeleteTransaction}
+        title="Delete Transaction"
+        description={`Are you sure you want to delete "${deleteConfirm.title}"? This record will be permanently removed.`}
+        confirmText="Delete"
+        variant="danger"
       />
     </div>
   );

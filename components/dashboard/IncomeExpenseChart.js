@@ -59,7 +59,7 @@ export default function IncomeExpenseChart({ data = [] }) {
           <ResponsiveContainer width="100%" height={300}>
             <BarChart
               data={data}
-              margin={{ top: 10, right: 10, left: -15, bottom: 0 }}
+              margin={{ top: 10, right: 15, left: 15, bottom: 0 }}
               barGap={6}
             >
               <CartesianGrid strokeDasharray="3 3" className="stroke-slate-200 dark:stroke-slate-800/80" />
@@ -70,9 +70,14 @@ export default function IncomeExpenseChart({ data = [] }) {
                 axisLine={{ stroke: "#cbd5e1" }}
               />
               <YAxis
+                width={65}
                 className="text-[11px] text-slate-400"
                 tick={{ fill: "#94a3b8" }}
-                tickFormatter={(val) => `$${val}`}
+                tickFormatter={(val) => {
+                  if (val >= 1000000) return `$${(val / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
+                  if (val >= 100000) return `$${(val / 1000).toFixed(0)}k`;
+                  return `$${val}`;
+                }}
                 axisLine={false}
               />
               <Tooltip content={<CustomTooltip />} />

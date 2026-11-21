@@ -6,6 +6,7 @@ import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import AddCategoryModal from "./AddCategoryModal";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 
 export default function CategoriesView({ initialCategories = [], onCategoryChange, showToast }) {
   const [categories, setCategories] = useState(initialCategories);
@@ -13,6 +14,7 @@ export default function CategoriesView({ initialCategories = [], onCategoryChang
   const [filterType, setFilterType] = useState("ALL"); // ALL, EXPENSE, INCOME, CUSTOM
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [categoryToEdit, setCategoryToEdit] = useState(null);
+  const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, id: null, name: "" });
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -70,10 +72,14 @@ export default function CategoriesView({ initialCategories = [], onCategoryChang
     if (onCategoryChange) onCategoryChange();
   };
 
-  const handleDelete = async (id, name) => {
-    if (!confirm(`Are you sure you want to delete custom category "${name}"?`)) {
-      return;
-    }
+  const requestDelete = (id, name) => {
+    setDeleteConfirm({ isOpen: true, id, name });
+  };
+
+  const handleConfirmDelete = async () => {
+    const { id, name } = deleteConfirm;
+    if (!id) return;
+    setDeleteConfirm({ isOpen: false, id: null, name: "" });
 
     setErrorMessage("");
     try {
@@ -244,7 +250,7 @@ export default function CategoriesView({ initialCategories = [], onCategoryChang
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
                       <button
-                        onClick={() => handleDelete(cat.id, cat.name)}
+                        onClick={() => requestDelete(cat.id, cat.name)}
                         className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer"
                         title="Delete category"
                       >
@@ -265,6 +271,17 @@ export default function CategoriesView({ initialCategories = [], onCategoryChang
         onClose={() => setIsModalOpen(false)}
         onCategorySaved={handleCategorySaved}
         categoryToEdit={categoryToEdit}
+      />
+
+      {/* Custom Confirmation Alert Dialog */}
+      <ConfirmDialog
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, id: null, name: "" })}
+        onConfirm={handleConfirmDelete}
+        title="Delete Category"
+        description={`Are you sure you want to delete the category "${deleteConfirm.name}"? Transactions in this category may be affected.`}
+        confirmText="Delete"
+        variant="danger"
       />
     </div>
   );

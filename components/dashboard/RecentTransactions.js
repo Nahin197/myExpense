@@ -181,7 +181,7 @@ export default function RecentTransactions({
                     <td className="py-3.5 px-4 text-center">
                       <button
                         onClick={() => onDeleteTransaction && onDeleteTransaction(t.id)}
-                        className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-all"
+                        className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-all cursor-pointer"
                         title="Delete transaction"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

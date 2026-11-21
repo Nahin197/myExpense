@@ -288,10 +288,18 @@ export default function ReportsView() {
             </div>
           ) : chartView === "bar" ? (
             <ResponsiveContainer width="100%" height={340}>
-              <BarChart data={monthlyData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+              <BarChart data={monthlyData} margin={{ top: 10, right: 15, left: 15, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-slate-200 dark:stroke-slate-800" />
                 <XAxis dataKey="monthName" tick={{ fill: "#94a3b8", fontSize: 11 }} />
-                <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} tickFormatter={(val) => `$${val}`} />
+                <YAxis
+                  width={65}
+                  tick={{ fill: "#94a3b8", fontSize: 11 }}
+                  tickFormatter={(val) => {
+                    if (val >= 1000000) return `$${(val / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
+                    if (val >= 100000) return `$${(val / 1000).toFixed(0)}k`;
+                    return `$${val}`;
+                  }}
+                />
                 <Tooltip content={<CustomTooltip />} />
                 <Legend wrapperStyle={{ paddingTop: "12px", fontSize: "12px" }} />
                 <Bar dataKey="income" name="Income" fill="#10B981" radius={[4, 4, 0, 0]} />
@@ -300,10 +308,18 @@ export default function ReportsView() {
             </ResponsiveContainer>
           ) : chartView === "line" ? (
             <ResponsiveContainer width="100%" height={340}>
-              <LineChart data={monthlyData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+              <LineChart data={monthlyData} margin={{ top: 10, right: 15, left: 15, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-slate-200 dark:stroke-slate-800" />
                 <XAxis dataKey="monthName" tick={{ fill: "#94a3b8", fontSize: 11 }} />
-                <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} tickFormatter={(val) => `$${val}`} />
+                <YAxis
+                  width={65}
+                  tick={{ fill: "#94a3b8", fontSize: 11 }}
+                  tickFormatter={(val) => {
+                    if (val >= 1000000) return `$${(val / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
+                    if (val >= 100000) return `$${(val / 1000).toFixed(0)}k`;
+                    return `$${val}`;
+                  }}
+                />
                 <Tooltip content={<CustomTooltip />} />
                 <Legend wrapperStyle={{ paddingTop: "12px", fontSize: "12px" }} />
                 <Line

@@ -19,6 +19,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { formatCurrency, formatDate } from "@/lib/utils";
 import AddSavingsGoalModal from "./AddSavingsGoalModal";
 import DepositSavingsModal from "./DepositSavingsModal";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 
 export default function SavingsView({ initialGoals = [], onGoalChange, showToast }) {
   const [goals, setGoals] = useState(initialGoals);
@@ -27,6 +28,7 @@ export default function SavingsView({ initialGoals = [], onGoalChange, showToast
   const [goalToEdit, setGoalToEdit] = useState(null);
   const [goalToDeposit, setGoalToDeposit] = useState(null);
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, id: null, title: "" });
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -124,8 +126,14 @@ export default function SavingsView({ initialGoals = [], onGoalChange, showToast
     fetchGoals();
   };
 
-  const handleDelete = async (id, title) => {
-    if (!confirm(`Are you sure you want to delete goal "${title}"?`)) return;
+  const requestDelete = (id, title) => {
+    setDeleteConfirm({ isOpen: true, id, title });
+  };
+
+  const handleConfirmDelete = async () => {
+    const { id, title } = deleteConfirm;
+    if (!id) return;
+    setDeleteConfirm({ isOpen: false, id: null, title: "" });
 
     // Instant optimistic removal from UI (0ms)
     setGoals((prev) => prev.filter((g) => g.id !== id));
@@ -368,7 +376,7 @@ export default function SavingsView({ initialGoals = [], onGoalChange, showToast
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      onClick={() => handleDelete(goal.id, goal.title)}
+                      onClick={() => requestDelete(goal.id, goal.title)}
                       className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer"
                       title="Delete goal"
                     >
@@ -398,6 +406,17 @@ export default function SavingsView({ initialGoals = [], onGoalChange, showToast
         goal={goalToDeposit}
         onDepositSuccess={handleDepositSuccess}
         onDepositError={handleDepositError}
+      />
+
+      {/* Custom Confirmation Alert Dialog */}
+      <ConfirmDialog
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, id: null, title: "" })}
+        onConfirm={handleConfirmDelete}
+        title="Delete Savings Goal"
+        description={`Are you sure you want to delete the goal "${deleteConfirm.title}"? This cannot be undone.`}
+        confirmText="Delete"
+        variant="danger"
       />
     </div>
   );
