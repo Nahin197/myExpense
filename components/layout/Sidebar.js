@@ -33,8 +33,66 @@ export default function Sidebar({
   activeTab = "dashboard",
   setActiveTab,
   transactionCount = 0,
+  savingsRate = 0,
+  monthlyIncome = 0,
+  monthlyExpense = 0,
+  selectedMonth = "2026-11",
 }) {
   const { user, logout } = useAuth();
+
+  const monthName = React.useMemo(() => {
+    try {
+      const [year, month] = selectedMonth.split("-");
+      const date = new Date(parseInt(year, 10), parseInt(month, 10) - 1, 1);
+      return date.toLocaleString("en-US", { month: "long" });
+    } catch {
+      return "this month";
+    }
+  }, [selectedMonth]);
+
+  const tipData = React.useMemo(() => {
+    const rate = Number(savingsRate || 0);
+    const income = Number(monthlyIncome || 0);
+    const expense = Number(monthlyExpense || 0);
+
+    if (income === 0 && expense === 0) {
+      return {
+        iconColor: "text-sky-600 dark:text-sky-400",
+        containerBg: "from-sky-500/10 via-blue-500/5 to-transparent border-sky-500/20",
+        text: `No transactions recorded yet for ${monthName}. Add income & expenses to track your real savings!`,
+      };
+    }
+
+    if (income > 0 && rate > 0) {
+      return {
+        iconColor: "text-emerald-700 dark:text-emerald-400",
+        containerBg: "from-emerald-500/10 via-teal-500/5 to-transparent border-emerald-500/20",
+        text: `You saved ${rate}% of your monthly income in ${monthName}! Keep up the momentum.`,
+      };
+    }
+
+    if (income > 0 && expense >= income) {
+      return {
+        iconColor: "text-amber-700 dark:text-amber-400",
+        containerBg: "from-amber-500/10 via-rose-500/5 to-transparent border-amber-500/20",
+        text: `Expenses match or exceed your income in ${monthName}. Review budget categories to boost your savings rate.`,
+      };
+    }
+
+    if (income === 0 && expense > 0) {
+      return {
+        iconColor: "text-amber-700 dark:text-amber-400",
+        containerBg: "from-amber-500/10 via-orange-500/5 to-transparent border-amber-500/20",
+        text: `You logged expenses without income in ${monthName}. Add income to calculate your savings rate.`,
+      };
+    }
+
+    return {
+      iconColor: "text-emerald-700 dark:text-emerald-400",
+      containerBg: "from-emerald-500/10 via-teal-500/5 to-transparent border-emerald-500/20",
+      text: `Track your day-to-day spending and watch your savings grow in ${monthName}.`,
+    };
+  }, [savingsRate, monthlyIncome, monthlyExpense, monthName]);
 
   const userInitials = user?.name
     ? user.name
@@ -148,15 +206,15 @@ export default function Sidebar({
           })}
         </div>
 
-        {/* Monthly Financial Health Banner */}
+        {/* Monthly Financial Health Banner (Dynamic Smart Tip) */}
         <div className="px-4 py-3">
-          <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent border border-emerald-500/20">
-            <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 text-xs font-semibold mb-1">
-              <Sparkles className="w-3.5 h-3.5" />
+          <div className={cn("p-4 rounded-2xl bg-gradient-to-br border transition-all duration-300", tipData.containerBg)}>
+            <div className={cn("flex items-center gap-2 text-xs font-semibold mb-1", tipData.iconColor)}>
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>Smart Tip</span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              You saved 62% of your monthly income this November! Keep up the momentum.
+              {tipData.text}
             </p>
           </div>
         </div>

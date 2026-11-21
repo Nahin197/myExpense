@@ -373,13 +373,17 @@ export default function DashboardClient() {
         </div>
       )}
 
-      {/* Responsive Sidebar with real dynamic transaction count badge */}
+      {/* Responsive Sidebar with real dynamic transaction count badge & live Smart Tip */}
       <Sidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         transactionCount={summary?.totalTransactions ?? summary?.transactionCount ?? transactions.length}
+        savingsRate={summary?.savingsRate ?? 0}
+        monthlyIncome={summary?.monthlyIncome ?? 0}
+        monthlyExpense={summary?.monthlyExpense ?? 0}
+        selectedMonth={selectedMonth}
       />
 
       {/* Main Content Area */}
