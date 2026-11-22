@@ -13,6 +13,19 @@ SpendWise is a modern personal finance web application built to help users monit
 
 ---
 
+## Application Showcase
+
+| Financial Dashboard & Real-Time Summary | Savings Goals & Milestone Tracking |
+| :---: | :---: |
+| ![SpendWise Dashboard](./public/screenshots/dashboard.png) | ![SpendWise Savings Goals](./public/screenshots/savings-goals.png) |
+
+<p align="center">
+  <b>Annual Financial Analytics & CSV Data Export</b><br />
+  <img src="./public/screenshots/reports-analytics.png" alt="SpendWise Reports & Analytics" width="95%" />
+</p>
+
+---
+
 ## Project Architecture
 
 ```
