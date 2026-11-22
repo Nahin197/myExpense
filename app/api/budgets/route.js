@@ -14,11 +14,12 @@ export async function GET(req) {
     const month = parseInt(searchParams.get("month") || (now.getMonth() + 1).toString(), 10);
     const year = parseInt(searchParams.get("year") || now.getFullYear().toString(), 10);
 
-    const startOfMonth = new Date(year, month - 1, 1);
-    const endOfMonth = new Date(year, month, 0, 23, 59, 59, 999);
+    // Timezone-safe UTC month boundaries
+    const startOfMonth = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
+    const endOfMonth = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
 
-    // Fetch user's budgets and actual expenses concurrently
-    const [budgets, categoryExpenses] = await Promise.all([
+    // Fetch user's budgets, actual expenses by category, and total monthly expense concurrently
+    const [budgets, categoryExpenses, totalExpenseAgg] = await Promise.all([
       prisma.budget.findMany({
         where: {
           userId: user.id,
@@ -45,6 +46,19 @@ export async function GET(req) {
           amount: true,
         },
       }),
+      prisma.transaction.aggregate({
+        where: {
+          userId: user.id,
+          type: "EXPENSE",
+          date: {
+            gte: startOfMonth,
+            lte: endOfMonth,
+          },
+        },
+        _sum: {
+          amount: true,
+        },
+      }),
     ]);
 
     const expenseMap = {};
@@ -52,11 +66,13 @@ export async function GET(req) {
       expenseMap[item.categoryId] = Number(item._sum.amount || 0);
     });
 
+    const totalMonthlyExpense = Number(totalExpenseAgg._sum.amount || 0);
+
     const result = budgets.map((b) => {
       const limit = Number(b.amount);
       const spent = expenseMap[b.categoryId] || 0;
       const remaining = limit - spent;
-      const percentage = limit > 0 ? (spent / limit) * 100 : 0;
+      const percentage = limit > 0 ? Number(((spent / limit) * 100).toFixed(1)) : 0;
 
       let status = "normal";
       if (percentage >= 100) status = "exceeded";
@@ -65,20 +81,25 @@ export async function GET(req) {
       return {
         id: b.id,
         categoryId: b.categoryId,
-        categoryName: b.category.name,
-        categoryIcon: b.category.icon,
-        categoryColor: b.category.color,
+        categoryName: b.category?.name || "Other",
+        categoryIcon: b.category?.icon || "Folder",
+        categoryColor: b.category?.color || "#94A3B8",
         amount: limit,
         spent,
         remaining,
-        percentage: Number(percentage.toFixed(1)),
+        percentage,
         status,
         month: b.month,
         year: b.year,
       };
     });
 
-    return NextResponse.json({ budgets: result, month, year });
+    return NextResponse.json({
+      budgets: result,
+      totalMonthlyExpense,
+      month,
+      year,
+    });
   } catch (error) {
     console.error("Fetch budgets error:", error);
     return NextResponse.json({ error: "Failed to fetch budgets" }, { status: 500 });
@@ -142,11 +163,49 @@ export async function POST(req) {
       },
     });
 
+    // Query real category expenses for this month to return accurate calculations
+    const startOfMonth = new Date(Date.UTC(targetYear, targetMonth - 1, 1, 0, 0, 0, 0));
+    const endOfMonth = new Date(Date.UTC(targetYear, targetMonth, 0, 23, 59, 59, 999));
+
+    const categoryExpense = await prisma.transaction.aggregate({
+      where: {
+        userId: user.id,
+        type: "EXPENSE",
+        categoryId,
+        date: {
+          gte: startOfMonth,
+          lte: endOfMonth,
+        },
+      },
+      _sum: {
+        amount: true,
+      },
+    });
+
+    const spent = Number(categoryExpense._sum.amount || 0);
+    const limit = Number(budget.amount);
+    const remaining = limit - spent;
+    const percentage = limit > 0 ? Number(((spent / limit) * 100).toFixed(1)) : 0;
+
+    let status = "normal";
+    if (percentage >= 100) status = "exceeded";
+    else if (percentage >= 80) status = "warning";
+
     return NextResponse.json(
       {
         budget: {
-          ...budget,
-          amount: Number(budget.amount),
+          id: budget.id,
+          categoryId: budget.categoryId,
+          categoryName: budget.category?.name || "Other",
+          categoryIcon: budget.category?.icon || "Folder",
+          categoryColor: budget.category?.color || "#94A3B8",
+          amount: limit,
+          spent,
+          remaining,
+          percentage,
+          status,
+          month: budget.month,
+          year: budget.year,
         },
       },
       { status: 201 }

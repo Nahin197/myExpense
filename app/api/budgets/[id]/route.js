@@ -39,10 +39,48 @@ export async function PUT(req, { params }) {
       },
     });
 
+    // Timezone-safe UTC month boundaries
+    const startOfMonth = new Date(Date.UTC(updated.year, updated.month - 1, 1, 0, 0, 0, 0));
+    const endOfMonth = new Date(Date.UTC(updated.year, updated.month, 0, 23, 59, 59, 999));
+
+    const categoryExpense = await prisma.transaction.aggregate({
+      where: {
+        userId: user.id,
+        type: "EXPENSE",
+        categoryId: updated.categoryId,
+        date: {
+          gte: startOfMonth,
+          lte: endOfMonth,
+        },
+      },
+      _sum: {
+        amount: true,
+      },
+    });
+
+    const spent = Number(categoryExpense._sum.amount || 0);
+    const limit = Number(updated.amount);
+    const remaining = limit - spent;
+    const percentage = limit > 0 ? Number(((spent / limit) * 100).toFixed(1)) : 0;
+
+    let status = "normal";
+    if (percentage >= 100) status = "exceeded";
+    else if (percentage >= 80) status = "warning";
+
     return NextResponse.json({
       budget: {
-        ...updated,
-        amount: Number(updated.amount),
+        id: updated.id,
+        categoryId: updated.categoryId,
+        categoryName: updated.category?.name || "Other",
+        categoryIcon: updated.category?.icon || "Folder",
+        categoryColor: updated.category?.color || "#94A3B8",
+        amount: limit,
+        spent,
+        remaining,
+        percentage,
+        status,
+        month: updated.month,
+        year: updated.year,
       },
     });
   } catch (error) {

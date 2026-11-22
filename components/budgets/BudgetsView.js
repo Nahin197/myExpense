@@ -20,9 +20,17 @@ import { formatCurrency } from "@/lib/utils";
 import AddBudgetModal from "./AddBudgetModal";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 
-export default function BudgetsView({ categories = [], initialBudgets = [], onBudgetChange, showToast }) {
-  const [selectedMonth, setSelectedMonth] = useState("2026-11");
+export default function BudgetsView({
+  categories = [],
+  initialBudgets = [],
+  onBudgetChange,
+  showToast,
+  selectedMonth: propSelectedMonth,
+  onMonthChange,
+}) {
+  const [selectedMonth, setSelectedMonth] = useState(propSelectedMonth || "2026-11");
   const [budgets, setBudgets] = useState(initialBudgets);
+  const [totalMonthlyExpense, setTotalMonthlyExpense] = useState(null);
   const [loading, setLoading] = useState(initialBudgets.length === 0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [budgetToEdit, setBudgetToEdit] = useState(null);
@@ -37,6 +45,19 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
     { value: "2026-08", label: "August 2026" },
   ];
 
+  // Sync internal state when initialBudgets or propSelectedMonth change
+  useEffect(() => {
+    if (initialBudgets) {
+      setBudgets(initialBudgets);
+    }
+  }, [initialBudgets]);
+
+  useEffect(() => {
+    if (propSelectedMonth && propSelectedMonth !== selectedMonth) {
+      setSelectedMonth(propSelectedMonth);
+    }
+  }, [propSelectedMonth]);
+
   const fetchBudgets = async () => {
     if (budgets.length === 0) {
       setLoading(true);
@@ -47,6 +68,9 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
       if (res.ok) {
         const data = await res.json();
         setBudgets(data.budgets || []);
+        if (typeof data.totalMonthlyExpense === "number") {
+          setTotalMonthlyExpense(data.totalMonthlyExpense);
+        }
       }
     } catch (err) {
       console.error("Failed to load budgets:", err);
@@ -70,14 +94,15 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
   };
 
   const handleBudgetSaved = (savedBudget, isEdit) => {
-    if (isEdit) {
-      setBudgets((prev) => prev.map((b) => (b.id === savedBudget.id ? savedBudget : b)));
-    } else {
-      setBudgets((prev) => [
-        savedBudget,
-        ...prev.filter((b) => b.categoryId !== savedBudget.categoryId),
-      ]);
-    }
+    setBudgets((prev) => {
+      const exists = prev.some((b) => b.id === savedBudget.id || b.categoryId === savedBudget.categoryId);
+      if (exists) {
+        return prev.map((b) =>
+          b.id === savedBudget.id || b.categoryId === savedBudget.categoryId ? savedBudget : b
+        );
+      }
+      return [savedBudget, ...prev];
+    });
     if (onBudgetChange) onBudgetChange();
     const catName = categories.find((c) => c.id === savedBudget.categoryId)?.name || "Category";
     if (showToast) {
@@ -170,7 +195,11 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
             <Calendar className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
             <select
               value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSelectedMonth(val);
+                if (onMonthChange) onMonthChange(val);
+              }}
               className="pl-9 pr-8 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
             >
               {months.map((m) => (
@@ -206,7 +235,7 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
 
         <Card className="p-5">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Total Spent
+            Budgeted Spending
           </span>
           <h3 className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
             {formatCurrency(totalSpent)}
@@ -216,6 +245,11 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
               ? `${((totalSpent / totalBudgeted) * 100).toFixed(1)}% of budget utilized`
               : "No active limits"}
           </p>
+          {totalMonthlyExpense !== null && totalMonthlyExpense > totalSpent && (
+            <p className="mt-1 text-[11px] text-slate-400">
+              Total monthly out: {formatCurrency(totalMonthlyExpense)}
+            </p>
+          )}
         </Card>
 
         <Card className="p-5">
@@ -282,11 +316,16 @@ export default function BudgetsView({ categories = [], initialBudgets = [], onBu
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {budgets.map((b) => {
-            const limit = Number(b.amount);
-            const spent = Number(b.spent);
+            const limit = Number(b.amount || 0);
+            const spent = Number(b.spent || 0);
             const remaining = limit - spent;
-            const percentage = b.percentage;
-            const clampedPercent = Math.min(percentage, 100);
+            const percentage =
+              typeof b.percentage === "number" && !isNaN(b.percentage)
+                ? b.percentage
+                : limit > 0
+                ? Number(((spent / limit) * 100).toFixed(1))
+                : 0;
+            const clampedPercent = Math.min(Math.max(0, percentage), 100);
 
             let statusVariant = "success";
             let barColor = "bg-emerald-500";

@@ -290,6 +290,30 @@ export default function DashboardClient() {
           totalTransactions: Math.max(0, (prev.totalTransactions ?? prev.transactionCount ?? 1) - 1),
         };
       });
+
+      // Roll back matching budget spent in memory if expense
+      if (targetTx.type === "EXPENSE") {
+        setBudgets((prev) =>
+          prev.map((b) => {
+            if (b.categoryId === targetTx.categoryId) {
+              const newSpent = Math.max(0, Number(b.spent || 0) - Number(targetTx.amount || 0));
+              const remaining = Number(b.amount) - newSpent;
+              const percentage = b.amount > 0 ? (newSpent / b.amount) * 100 : 0;
+              let status = "normal";
+              if (percentage >= 100) status = "exceeded";
+              else if (percentage >= 80) status = "warning";
+              return {
+                ...b,
+                spent: newSpent,
+                remaining,
+                percentage: Number(percentage.toFixed(1)),
+                status,
+              };
+            }
+            return b;
+          })
+        );
+      }
     }
 
     showToast(`Deleted transaction "${targetTx?.title || "Item"}"`, "delete");
@@ -465,6 +489,8 @@ export default function DashboardClient() {
               initialBudgets={budgets}
               onBudgetChange={loadDashboardData}
               showToast={showToast}
+              selectedMonth={selectedMonth}
+              onMonthChange={setSelectedMonth}
             />
           )}
 

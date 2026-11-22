@@ -58,12 +58,15 @@ export default function BudgetProgress({ budgets = [] }) {
               className="p-3.5 rounded-xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-800/40 space-y-2.5"
             >
               <div className="flex items-center justify-between text-xs">
-                <div>
+                <div className="flex items-center gap-2">
+                  {budget.categoryColor && (
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: budget.categoryColor }}
+                    />
+                  )}
                   <span className="font-semibold text-slate-800 dark:text-slate-100">
-                    {budget.name}
-                  </span>
-                  <span className="text-slate-400 ml-1.5 text-[11px]">
-                    ({budget.categoryName})
+                    {budget.categoryName || "Category"}
                   </span>
                 </div>
                 <Badge variant={badgeVariant} size="sm">

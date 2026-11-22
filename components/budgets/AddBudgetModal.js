@@ -115,6 +115,11 @@ export default function AddBudgetModal({
         }
         return res.json();
       })
+      .then((data) => {
+        if (data?.budget) {
+          onBudgetSaved(data.budget, isEdit);
+        }
+      })
       .catch((err) => {
         console.error("Background budget save error:", err);
         if (onBudgetError) {
