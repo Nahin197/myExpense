@@ -5,6 +5,7 @@ import { Plus, Check, Target } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { useCurrency } from "@/context/CurrencyContext";
 
 export default function AddSavingsGoalModal({
   isOpen,
@@ -20,6 +21,7 @@ export default function AddSavingsGoalModal({
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const { currencySymbol } = useCurrency();
 
   useEffect(() => {
     if (goalToEdit) {
@@ -143,7 +145,7 @@ export default function AddSavingsGoalModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
-            label="Target Amount ($) *"
+            label={`Target Amount (${currencySymbol}) *`}
             type="number"
             step="0.01"
             min="0.01"
@@ -154,7 +156,7 @@ export default function AddSavingsGoalModal({
           />
 
           <Input
-            label="Current Saved Amount ($)"
+            label={`Current Saved Amount (${currencySymbol})`}
             type="number"
             step="0.01"
             min="0"

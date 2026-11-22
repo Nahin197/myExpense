@@ -504,7 +504,7 @@ export default function DashboardClient() {
 
           {activeTab === "reports" && <ReportsView />}
 
-          {activeTab === "settings" && <SettingsView />}
+          {activeTab === "settings" && <SettingsView showToast={showToast} />}
         </main>
       </div>
 

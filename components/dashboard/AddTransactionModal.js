@@ -6,6 +6,7 @@ import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
 import { PAYMENT_METHODS } from "@/lib/mock-data";
+import { useCurrency } from "@/context/CurrencyContext";
 
 export default function AddTransactionModal({
   isOpen,
@@ -24,6 +25,7 @@ export default function AddTransactionModal({
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const { currencySymbol } = useCurrency();
   const [categories, setCategories] = useState(propCategories);
 
   // Fetch categories if not provided
@@ -193,7 +195,7 @@ export default function AddTransactionModal({
         {/* Amount & Date Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
-            label="Amount ($) *"
+            label={`Amount (${currencySymbol}) *`}
             type="number"
             step="0.01"
             min="0.01"

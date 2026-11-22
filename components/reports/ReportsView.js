@@ -31,6 +31,7 @@ import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { formatCurrency } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {
@@ -53,6 +54,7 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 export default function ReportsView() {
   const [selectedYear, setSelectedYear] = useState(2026);
+  const { currencySymbol } = useCurrency();
   const [monthlyData, setMonthlyData] = useState([]);
   const [categoryData, setCategoryData] = useState({ categories: [], grandTotal: 0 });
   const [loading, setLoading] = useState(true);
@@ -295,9 +297,9 @@ export default function ReportsView() {
                   width={65}
                   tick={{ fill: "#94a3b8", fontSize: 11 }}
                   tickFormatter={(val) => {
-                    if (val >= 1000000) return `$${(val / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
-                    if (val >= 100000) return `$${(val / 1000).toFixed(0)}k`;
-                    return `$${val}`;
+                    if (val >= 1000000) return `${currencySymbol}${(val / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
+                    if (val >= 100000) return `${currencySymbol}${(val / 1000).toFixed(0)}k`;
+                    return `${currencySymbol}${val}`;
                   }}
                 />
                 <Tooltip content={<CustomTooltip />} />
@@ -315,9 +317,9 @@ export default function ReportsView() {
                   width={65}
                   tick={{ fill: "#94a3b8", fontSize: 11 }}
                   tickFormatter={(val) => {
-                    if (val >= 1000000) return `$${(val / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
-                    if (val >= 100000) return `$${(val / 1000).toFixed(0)}k`;
-                    return `$${val}`;
+                    if (val >= 1000000) return `${currencySymbol}${(val / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
+                    if (val >= 100000) return `${currencySymbol}${(val / 1000).toFixed(0)}k`;
+                    return `${currencySymbol}${val}`;
                   }}
                 />
                 <Tooltip content={<CustomTooltip />} />

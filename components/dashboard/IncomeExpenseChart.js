@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { formatCurrency } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {
@@ -41,6 +42,7 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 export default function IncomeExpenseChart({ data = [] }) {
   const [mounted, setMounted] = useState(false);
+  const { currencySymbol } = useCurrency();
 
   useEffect(() => {
     setMounted(true);
@@ -74,9 +76,9 @@ export default function IncomeExpenseChart({ data = [] }) {
                 className="text-[11px] text-slate-400"
                 tick={{ fill: "#94a3b8" }}
                 tickFormatter={(val) => {
-                  if (val >= 1000000) return `$${(val / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
-                  if (val >= 100000) return `$${(val / 1000).toFixed(0)}k`;
-                  return `$${val}`;
+                  if (val >= 1000000) return `${currencySymbol}${(val / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
+                  if (val >= 100000) return `${currencySymbol}${(val / 1000).toFixed(0)}k`;
+                  return `${currencySymbol}${val}`;
                 }}
                 axisLine={false}
               />

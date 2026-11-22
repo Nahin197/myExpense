@@ -6,6 +6,7 @@ import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { formatCurrency } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 
 export default function DepositSavingsModal({
   isOpen,
@@ -17,6 +18,7 @@ export default function DepositSavingsModal({
   const [depositAmount, setDepositAmount] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const { currencySymbol } = useCurrency();
 
   if (!goal) return null;
 
@@ -105,7 +107,7 @@ export default function DepositSavingsModal({
         </div>
 
         <Input
-          label="Deposit Amount ($) *"
+          label={`Deposit Amount (${currencySymbol}) *`}
           type="number"
           step="0.01"
           min="0.01"

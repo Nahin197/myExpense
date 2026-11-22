@@ -5,6 +5,7 @@ import { Plus, Check, WalletCards } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
+import { useCurrency } from "@/context/CurrencyContext";
 
 export default function AddBudgetModal({
   isOpen,
@@ -21,6 +22,7 @@ export default function AddBudgetModal({
   const [year, setYear] = useState(2026);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const { currencySymbol } = useCurrency();
 
   // Expense categories only
   const expenseCategories = categories.filter((c) => c.type === "EXPENSE");
@@ -173,7 +175,7 @@ export default function AddBudgetModal({
 
         {/* Monthly Limit */}
         <Input
-          label="Monthly Spending Limit ($) *"
+          label={`Monthly Spending Limit (${currencySymbol}) *`}
           type="number"
           step="0.01"
           min="0.01"
